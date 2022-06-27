@@ -1,4 +1,4 @@
-## Usefull links with APIs of repositories
+## Useful links with APIs of repositories
 
 ### Github
 
