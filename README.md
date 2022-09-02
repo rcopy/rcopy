@@ -13,7 +13,7 @@ How to get token from each repository?
 **TODO** to describe it
 
 ### status
-Now project in development.
+Now project is in development.
 
 * [x] get info from repository (list of repos and urls)
 * [ ] get repo from every hosting 
@@ -24,3 +24,21 @@ Now project in development.
 * Gitlab
 * Bitbucket
 
+### CLI
+
+Now and then all instruction guess current workinging directory is root of project
+Any calling of CLI has format `./cmd/run.sh --command <command> [anoter argms]`
+`Command` parameter set action for rcopy. Below you can see list of supported commands 
+
+### Info
+Command by default (if command parameter is omitted, command info will be used by default).
+Info show brief information about repository. Now it is a name and url for cloning by http or ssh for every repository
+There are two diffrent kind of calling command:
+- get all repository from every hosting
+- get all repository from any choosed hosting
+- 
+#### Get all repository from every hosting 
+Sample: `./cmd/run.sh --provider all --clone-type` all 
+
+#### Get all repository from any choosed hosting
+Sample: `./cmd/run.sh --provider bitbucket --clone-type ssh`
