@@ -3,7 +3,7 @@ user=$1
 password=$2
 if [ -z "$user" ] || [ -z "$password" ]
 then
-    echo "Usage  ./github_list.sh <yser> <password>"
+    echo "Usage  ./bitbucket_list.sh <user> <password>"
     echo "Prefered to add space at begin for hiding execute command in history (password in args)"
     exit 1
 fi

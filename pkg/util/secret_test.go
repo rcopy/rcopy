@@ -1,0 +1,68 @@
+package util
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestLoadSuccess(t *testing.T) {
+	dir, err := GetTestDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := ".secret_success"
+	val, err := Load(dir, name)
+
+	var errorMsg = fmt.Sprintf("file %v must be parsed", name)
+	if err != nil {
+		t.Fatal(errorMsg)
+	}
+
+	github := secretRepo{
+		User:  "gh",
+		Token: "gh-token",
+	}
+
+	gitlab := secretRepo{
+		User:  "gl",
+		Token: "gl-token",
+	}
+
+	bitbucket := secretRepo{
+		User:  "bb",
+		Token: "bb-token",
+	}
+
+	if val.Github != github || val.Gitlab != gitlab || val.Bitbucket != bitbucket {
+		t.Fatal(errorMsg)
+	}
+}
+
+func TestLoadFailedParse(t *testing.T) {
+	dir, err := GetTestDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := ".secret_not_parsed"
+	_, err = Load(dir, name)
+	if err == nil || !strings.Contains(err.Error(), "cannot unmarshal secrets") {
+		t.Fatalf("file %v must cannot be parsed", name)
+	}
+}
+
+func TestLoadFailedFoundFile(t *testing.T) {
+	dir, err := GetTestDirectory()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := ".secret_not_found"
+	_, err = Load(dir, name)
+	if err == nil || !strings.Contains(err.Error(), "cannot open file") {
+		t.Fatalf("file %v must be not found in drectory", name)
+	}
+}
