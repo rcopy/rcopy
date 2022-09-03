@@ -1,7 +1,7 @@
 ## rcopy
-rcopy is a command line tool for synchronizing git repositories in diffrent hostings.
+rcopy is a command line tool for synchronizing git repositories in different hostings.
 You can choose main hosting for each repository.
-After run tool repository from main hosting duplicated to another
+When you run the tool repository from main hosting duplicated to another
 
 ### local start
 1. Create `.secret` file in root of project (see `.secret_template`)

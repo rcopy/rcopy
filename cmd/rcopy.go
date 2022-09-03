@@ -93,7 +93,7 @@ func infoInt(provider, cloneType string, secrets *util.Secrets) {
 		inst.CloneType = cloneType
 		fmt.Println(inst.GetRepos())
 	default:
-		panic("Yet not implemented")
+		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
 	}
 }
 
