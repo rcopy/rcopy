@@ -14,7 +14,7 @@
 # Dependency directories (remove the comment below to include it)
 # vendor/
 
-# Ignore idea projects 
+# Ignore idea projects
 .idea
 
 # Local secrets
@@ -22,3 +22,6 @@
 
 # Local configs
 .config
+
+# final artifact
+/cmd/rcopy
