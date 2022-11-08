@@ -14,7 +14,7 @@ type GitHub struct {
 	CloneType string
 }
 
-type ghRepo struct {
+type GHRepo struct {
 	Name    string `json:"name"`
 	HttpURL string `json:"clone_url"`
 	SshURL  string `json:"ssh_url"`
@@ -44,7 +44,7 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", req, err)
 	}
-	repos := []ghRepo{}
+	repos := []GHRepo{}
 	var bytes []byte
 
 	bytes, err = ioutil.ReadAll(resp.Body)
@@ -60,7 +60,7 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 	return convertGitHubRepos(repos, gh.CloneType), nil
 }
 
-func convertGitHubRepos(githubRepos []ghRepo, cloneType string) []Repo {
+func convertGitHubRepos(githubRepos []GHRepo, cloneType string) []Repo {
 	result := make([]Repo, len(githubRepos))
 
 	for i, ghRepo := range githubRepos {
@@ -70,7 +70,7 @@ func convertGitHubRepos(githubRepos []ghRepo, cloneType string) []Repo {
 	return result
 }
 
-func convertGitHubRepo(githubRepo ghRepo, cloneType string) Repo {
+func convertGitHubRepo(githubRepo GHRepo, cloneType string) Repo {
 	var cloneURL string
 
 	switch cloneType {
