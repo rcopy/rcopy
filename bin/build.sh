@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -o errexit -o nounset
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../cmd"
 
-go build
+go build *.go
 
