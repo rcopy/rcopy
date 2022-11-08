@@ -1,0 +1,17 @@
+providers:
+  github:
+    clone_type: ssh
+    repos:
+      - name: "only_one"
+
+  gitlab:
+    clone_type: http
+    repos:
+      - name: main
+      - name: "another_repo"
+
+  bitbucket:
+    clone_type: http
+
+storage:
+  path: "/home/user/store"

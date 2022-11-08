@@ -1,0 +1,62 @@
+package util
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func TestLoadConfigSuccess(t *testing.T) {
+	dir, err := GetTestDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := ".config_success"
+	errorMsg := fmt.Sprintf("file '%v' must be parsed", name)
+
+	val, err := LoadConfigFrom(dir, name)
+	if err != nil {
+		t.Fatalf(errorMsg)
+	}
+
+	github := ConfigRepo{
+		CloneType: "ssh",
+		Repos:     []repo{{"only_one"}},
+	}
+
+	gitlab := ConfigRepo{
+		CloneType: "http",
+		Repos:     []repo{{"main"}, {"another_repo"}},
+	}
+
+	bitbucket := ConfigRepo{
+		CloneType: "http",
+	}
+
+	storage := storage{
+		Path: "/home/user/store",
+	}
+
+	if !reflect.DeepEqual(val.Storage, storage) ||
+		!reflect.DeepEqual(val.Providers.Github, github) ||
+		!reflect.DeepEqual(val.Providers.Gitlab, gitlab) ||
+		!reflect.DeepEqual(val.Providers.Bitbucket, bitbucket) {
+		t.Fatalf(errorMsg)
+	}
+}
+
+func TestLoadConfigFailed(t *testing.T) {
+	dir, err := GetTestDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name := ".config_not_parsed"
+
+	_, err = LoadConfigFrom(dir, name)
+	if err == nil || !strings.Contains(err.Error(), "cannot unmarshal config") {
+		t.Fatalf("file %v must cannot be parsed", name)
+	}
+}

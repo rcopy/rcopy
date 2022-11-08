@@ -20,7 +20,7 @@ type bbRepo struct {
 }
 
 type value struct {
-	Name  string `json:"full_name"`
+	Name  string `json:"name"`
 	Links Links  `json:"links"`
 }
 

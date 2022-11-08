@@ -1,0 +1,20 @@
+  github:
+    clone_type: ${clone_type}
+    repos:
+      - name: ${name}
+      - name: ${name}
+
+  gitlab:
+    clone_type: ${clone_type}
+    repos:
+      - name: ${name}
+      - name: ${name}
+
+  bitbucket:
+    clone_type: ${clone_type}
+    repos:
+      - name: ${name}
+      - name: ${name}
+
+storage:
+  path: ${path}

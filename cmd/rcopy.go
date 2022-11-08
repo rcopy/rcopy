@@ -1,25 +1,14 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"github.com/rcopy/rcopy/pkg/clients"
 	"github.com/rcopy/rcopy/pkg/util"
 	"os"
+	"path"
 )
 
 func main() {
-	var command string
-	var provider string
-	var cloneType string
-
-	flag.StringVar(&command, "command", "info", "allowed values: info")
-	flag.StringVar(&provider, "provider", "github", "allowed values: all, github, gitlab, bitbucket")
-	flag.StringVar(&cloneType, "clone-type", "http", "allowed values: all, http, ssh")
-
-	flag.Parse()
-	fmt.Printf("command='%v', provider='%v', clone-type='%v'\n", command, provider, cloneType)
-
 	secrets, err := util.LoadSecrets()
 
 	if err != nil {
@@ -27,110 +16,104 @@ func main() {
 		os.Exit(1)
 	}
 
-	err = ValidateCommand(command)
+	config, err := util.LoadConfig()
 	if err != nil {
-		fmt.Println(err)
-		fmt.Println(Help())
+		fmt.Printf("Cannot load config from: '%v'\n", util.ConfigFileName())
 		os.Exit(1)
 	}
 
-	err = ValidateProvider(provider)
+	store := config.Storage.Path
+	err = os.MkdirAll(store, 0700)
 	if err != nil {
-		fmt.Println(err)
-		fmt.Println(Help())
+		fmt.Printf("cannot create directory '%v' for storage with error: '%v'\n", store, err)
 		os.Exit(1)
 	}
 
-	err = ValidateCloneType(cloneType)
-	if err != nil {
-		fmt.Println(err)
-		fmt.Println(Help())
-		os.Exit(1)
-	}
-
-	Info(provider, cloneType, secrets)
+	process("github", config.Providers.Github, secrets, store)
+	process("gitlab", config.Providers.Gitlab, secrets, store)
+	process("bitbucket", config.Providers.Bitbucket, secrets, store)
 }
 
-func Info(provider, cloneType string, secrets *util.Secrets) {
-	var providers []string
-	if provider == "all" {
-		providers = []string{"github", "gitlab", "bitbucket"}
-	} else {
-		providers = []string{provider}
+func process(provider string, repo util.ConfigRepo, secrets *util.Secrets, store string) {
+	providerRepos, err := extractRepos(provider, repo, secrets)
+	if err != nil {
+		fmt.Printf("cannot get github repos, with error: '%v'", err)
+		os.Exit(1)
 	}
-
-	var cloneTypes []string
-	if cloneType == "all" {
-		cloneTypes = []string{"ssh", "http"}
-	} else {
-		cloneTypes = []string{cloneType}
-	}
-
-	for _, p := range providers {
-		for _, ct := range cloneTypes {
-			infoInt(p, ct, secrets)
-		}
+	fmt.Printf("%vRepos: %v\n", provider, providerRepos)
+	err = cloneRepos(providerRepos, store)
+	if err != nil {
+		fmt.Printf("cannot clone repos with error '%v'\n", err)
+		os.Exit(1)
 	}
 }
 
-func infoInt(provider, cloneType string, secrets *util.Secrets) {
+func infoInt(provider, cloneType string, secrets *util.Secrets) ([]clients.Repo, error) {
 	switch provider {
 	case "github":
 		inst := clients.GitHubInstance
 		inst.Token = secrets.Github.Token
 		inst.CloneType = cloneType
-		fmt.Println(inst.GetRepos())
+		return inst.GetRepos()
 	case "gitlab":
 		inst := clients.GitLabInstance
 		inst.User = secrets.Gitlab.User
 		inst.Token = secrets.Gitlab.Token
 		inst.CloneType = cloneType
-		fmt.Println(inst.GetRepos())
+		return inst.GetRepos()
 	case "bitbucket":
 		inst := clients.BitBucketInstance
 		inst.User = secrets.Bitbucket.User
 		inst.Token = secrets.Bitbucket.Token
 		inst.CloneType = cloneType
-		fmt.Println(inst.GetRepos())
+		return inst.GetRepos()
 	default:
 		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
 	}
 }
 
-func ValidateCommand(command string) error {
-	if command != "info" {
-		return fmt.Errorf("unknown command: '%v', allowed values: '%v'", command, "info")
+func extractRepos(provider string, config util.ConfigRepo, secrets *util.Secrets) ([]clients.Repo, error) {
+	providerRepos, err := infoInt(provider, config.CloneType, secrets)
+	if err != nil {
+		return nil, fmt.Errorf("cannot get github repos, with error: '%v'", providerRepos)
+	}
+
+	githubRepoDict := map[string]clients.Repo{}
+	for _, githubRepo := range providerRepos {
+		githubRepoDict[githubRepo.Name] = githubRepo
+	}
+
+	repos := []clients.Repo{}
+
+	for _, repo := range config.Repos {
+		if providerRepo, ok := githubRepoDict[repo.Name]; ok {
+			repos = append(repos, providerRepo)
+		} else {
+			return nil, fmt.Errorf("repo '%v' marked as master in '%v', but it doesn't exist",
+				repo.Name,
+				provider)
+		}
+	}
+
+	return repos, nil
+}
+
+func cloneRepos(repos []clients.Repo, store string) error {
+	for _, repo := range repos {
+		repoDir := path.Join(store, repo.Name)
+		err := clients.GitInstance.Clone(repo.CloneURL, repoDir)
+		if err == nil {
+			fmt.Printf("successful cloned '%v' from '%v' into '%v'\n",
+				repo.Name,
+				repo.CloneURL,
+				repoDir)
+		} else {
+			return fmt.Errorf("clone failed with error: '%v'\n", err)
+
+		}
 	}
 
 	return nil
-}
-
-func ValidateProvider(provider string) error {
-	switch provider {
-	case "all":
-		return nil
-	case "github":
-		return nil
-	case "gitlab":
-		return nil
-	case "bitbucket":
-		return nil
-	default:
-		return fmt.Errorf("uknown provider: '%v', allowed values: '%v'", provider, "github, gitlab, bitbucket")
-	}
-}
-
-func ValidateCloneType(cloneType string) error {
-	switch cloneType {
-	case "all":
-		return nil
-	case "ssh":
-		return nil
-	case "http":
-		return nil
-	default:
-		return fmt.Errorf("unkown clone-type: '%v', allowed values: '%v'", cloneType, "http, ssh")
-	}
 }
 
 func Help() string {

@@ -19,3 +19,6 @@
 
 # Local secrets
 .secret
+
+# Local configs
+.config
