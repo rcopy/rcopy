@@ -5,11 +5,7 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
-type Secrets struct {
-	Github    secretRepo `yaml:"github"`
-	Gitlab    secretRepo `yaml:"gitlab"`
-	Bitbucket secretRepo `yaml:"bitbucket"`
-}
+type Secrets map[string]secretRepo
 
 type secretRepo struct {
 	User  string `yaml:"user"`

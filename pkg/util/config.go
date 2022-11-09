@@ -6,14 +6,8 @@ import (
 )
 
 type Config struct {
-	Providers Providers `yaml:"providers"`
-	Storage   storage   `yaml:"storage"`
-}
-
-type Providers struct {
-	Github    ConfigRepo `yaml:"github"`
-	Gitlab    ConfigRepo `yaml:"gitlab"`
-	Bitbucket ConfigRepo `yaml:"bitbucket"`
+	Providers map[string]ConfigRepo `yaml:"providers"`
+	Storage   storage               `yaml:"storage"`
 }
 
 type ConfigRepo struct {

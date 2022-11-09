@@ -29,13 +29,35 @@ func main() {
 		os.Exit(1)
 	}
 
-	process("github", config.Providers.Github, secrets, store)
-	process("gitlab", config.Providers.Gitlab, secrets, store)
-	process("bitbucket", config.Providers.Bitbucket, secrets, store)
+	for provider, cfg := range config.Providers {
+		process(
+			resolveProvider(provider, cfg.CloneType, secrets),
+			cfg,
+			store,
+		)
+	}
 }
 
-func process(provider string, repo util.ConfigRepo, secrets *util.Secrets, store string) {
-	providerRepos, err := extractRepos(provider, repo, secrets)
+func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.Provider {
+	secret := (*secrets)[provider]
+
+	switch provider {
+	case "github":
+		return clients.GitHubFactoryInstance.Create(
+			secret.User, secret.Token, cloneType)
+	case "gitlab":
+		return clients.GitLabFactoryInstance.Create(
+			secret.User, secret.Token, cloneType)
+	case "bitbucket":
+		return clients.BitBucketFactoryInstance.Create(
+			secret.User, secret.Token, cloneType)
+	default:
+		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
+	}
+}
+
+func process(provider clients.Provider, repo util.ConfigRepo, store string) {
+	providerRepos, err := extractRepos(provider, repo)
 	if err != nil {
 		fmt.Printf("cannot get github repos, with error: '%v'", err)
 		os.Exit(1)
@@ -48,37 +70,21 @@ func process(provider string, repo util.ConfigRepo, secrets *util.Secrets, store
 	}
 }
 
-func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.Provider {
-	switch provider {
-	case "github":
-		return clients.GitHubFactoryInstance.Create(
-			secrets.Github.User, secrets.Gitlab.Token, cloneType)
-	case "gitlab":
-		return clients.GitLabFactoryInstance.Create(
-			secrets.Github.User, secrets.Gitlab.Token, cloneType)
-	case "bitbucket":
-		return clients.BitBucketFactoryInstance.Create(
-			secrets.Bitbucket.User, secrets.Bitbucket.Token, cloneType)
-	default:
-		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
-	}
-}
-
-func extractRepos(provider string, config util.ConfigRepo, secrets *util.Secrets) ([]clients.Repo, error) {
-	providerRepos, err := resolveProvider(provider, config.CloneType, secrets).GetRepos()
+func extractRepos(provider clients.Provider, config util.ConfigRepo) ([]clients.Repo, error) {
+	providerRepos, err := provider.GetRepos()
 	if err != nil {
 		return nil, fmt.Errorf("cannot get github repos, with error: '%v'", providerRepos)
 	}
 
-	githubRepoDict := map[string]clients.Repo{}
-	for _, githubRepo := range providerRepos {
-		githubRepoDict[githubRepo.Name] = githubRepo
+	repoDict := map[string]clients.Repo{}
+	for _, repo := range providerRepos {
+		repoDict[repo.Name] = repo
 	}
 
 	repos := []clients.Repo{}
 
 	for _, repo := range config.Repos {
-		if providerRepo, ok := githubRepoDict[repo.Name]; ok {
+		if providerRepo, ok := repoDict[repo.Name]; ok {
 			repos = append(repos, providerRepo)
 		} else {
 			return nil, fmt.Errorf("repo '%v' marked as master in '%v', but it doesn't exist",
