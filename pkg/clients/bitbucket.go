@@ -28,7 +28,9 @@ type Links struct {
 	Clone []map[string]string `json:"clone"`
 }
 
-var BitBucketInstance = BitBucket{
+type BitBucketFactory string
+
+var bitBucketInstance = BitBucket{
 	URL: &url.URL{
 		Scheme:   "https",
 		Host:     "api.bitbucket.org",
@@ -36,6 +38,11 @@ var BitBucketInstance = BitBucket{
 		RawQuery: "role=owner",
 	},
 }
+
+var BitBucketFactoryInstance = BitBucketFactory("bitbucket")
+
+var _ Provider = &bitBucketInstance
+var _ ProviderFactory = &BitBucketFactoryInstance
 
 func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	fmt.Printf("repos url: '%v'\n", bb.URL.String())
@@ -102,4 +109,18 @@ func chooseURLByScheme(urls []map[string]string, scheme string) map[string]strin
 	}
 
 	return map[string]string{}
+}
+
+func (bbf *BitBucketFactory) Create(
+	user, token, cloneType string) Provider {
+
+	bitBucketInstance.User = user
+	bitBucketInstance.Token = token
+	bitBucketInstance.CloneType = cloneType
+
+	return &bitBucketInstance
+}
+
+func (bbf *BitBucketFactory) Name() string {
+	return string(*bbf)
 }

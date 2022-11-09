@@ -48,32 +48,24 @@ func process(provider string, repo util.ConfigRepo, secrets *util.Secrets, store
 	}
 }
 
-func infoInt(provider, cloneType string, secrets *util.Secrets) ([]clients.Repo, error) {
+func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.Provider {
 	switch provider {
 	case "github":
-		inst := clients.GitHubInstance
-		inst.Token = secrets.Github.Token
-		inst.CloneType = cloneType
-		return inst.GetRepos()
+		return clients.GitHubFactoryInstance.Create(
+			secrets.Github.User, secrets.Gitlab.Token, cloneType)
 	case "gitlab":
-		inst := clients.GitLabInstance
-		inst.User = secrets.Gitlab.User
-		inst.Token = secrets.Gitlab.Token
-		inst.CloneType = cloneType
-		return inst.GetRepos()
+		return clients.GitLabFactoryInstance.Create(
+			secrets.Github.User, secrets.Gitlab.Token, cloneType)
 	case "bitbucket":
-		inst := clients.BitBucketInstance
-		inst.User = secrets.Bitbucket.User
-		inst.Token = secrets.Bitbucket.Token
-		inst.CloneType = cloneType
-		return inst.GetRepos()
+		return clients.BitBucketFactoryInstance.Create(
+			secrets.Bitbucket.User, secrets.Bitbucket.Token, cloneType)
 	default:
 		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
 	}
 }
 
 func extractRepos(provider string, config util.ConfigRepo, secrets *util.Secrets) ([]clients.Repo, error) {
-	providerRepos, err := infoInt(provider, config.CloneType, secrets)
+	providerRepos, err := resolveProvider(provider, config.CloneType, secrets).GetRepos()
 	if err != nil {
 		return nil, fmt.Errorf("cannot get github repos, with error: '%v'", providerRepos)
 	}

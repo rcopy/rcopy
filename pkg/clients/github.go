@@ -20,7 +20,9 @@ type ghRepo struct {
 	SshURL  string `json:"ssh_url"`
 }
 
-var GitHubInstance = GitHub{
+type GitHubFactory string
+
+var gitHubInstance = GitHub{
 	URL: &url.URL{
 		Scheme:   "https",
 		Host:     "api.github.com",
@@ -28,6 +30,12 @@ var GitHubInstance = GitHub{
 		RawQuery: "visibility=all",
 	},
 }
+
+var GitHubFactoryInstance = GitHubFactory("github")
+
+var _ Provider = &gitHubInstance
+
+var _ ProviderFactory = &GitHubFactoryInstance
 
 func (gh *GitHub) GetRepos() ([]Repo, error) {
 	fmt.Printf("repos url: '%v'\n", gh.URL.String())
@@ -84,4 +92,17 @@ func convertGitHubRepo(githubRepo ghRepo, cloneType string) Repo {
 		Name:     githubRepo.Name,
 		CloneURL: cloneURL,
 	}
+}
+
+func (ghf *GitHubFactory) Create(
+	user, token, cloneType string) Provider {
+
+	gitHubInstance.Token = token
+	gitHubInstance.CloneType = cloneType
+
+	return &gitHubInstance
+}
+
+func (ghf *GitHubFactory) Name() string {
+	return string(*ghf)
 }

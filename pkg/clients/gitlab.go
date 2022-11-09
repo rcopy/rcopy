@@ -21,7 +21,9 @@ type glRepo struct {
 	SshURL  string `json:"ssh_url_to_repo"`
 }
 
-var GitLabInstance = GitLab{
+type GitLabFactory string
+
+var gitLabInstance = GitLab{
 	URLFunc: func(user string) *url.URL {
 		return &url.URL{
 			Scheme: "https",
@@ -30,6 +32,12 @@ var GitLabInstance = GitLab{
 		}
 	},
 }
+
+var GitLabFactoryInstance = GitLabFactory("gitlab")
+
+var _ Provider = &gitLabInstance
+
+var _ ProviderFactory = &GitLabFactoryInstance
 
 func (gl *GitLab) GetRepos() ([]Repo, error) {
 	url := gl.URLFunc(gl.User)
@@ -88,4 +96,18 @@ func convertGitLabRepo(gitlabRepo glRepo, cloneType string) Repo {
 		Name:     gitlabRepo.Name,
 		CloneURL: cloneURL,
 	}
+}
+
+func (glf *GitLabFactory) Create(
+	user, token, cloneType string) Provider {
+
+	gitLabInstance.User = user
+	gitLabInstance.Token = token
+	gitLabInstance.CloneType = cloneType
+
+	return &gitLabInstance
+}
+
+func (glf *GitLabFactory) Name() string {
+	return string(*glf)
 }
