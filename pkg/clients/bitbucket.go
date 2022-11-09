@@ -41,8 +41,8 @@ var bitBucketInstance = BitBucket{
 
 var BitBucketFactoryInstance = BitBucketFactory("bitbucket")
 
-var _ Provider = &bitBucketInstance
-var _ ProviderFactory = &BitBucketFactoryInstance
+var _ RepositoryProvider = &bitBucketInstance
+var _ RepositoryProviderFactory = &BitBucketFactoryInstance
 
 func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	fmt.Printf("repos url: '%v'\n", bb.URL.String())
@@ -112,7 +112,7 @@ func chooseURLByScheme(urls []map[string]string, scheme string) map[string]strin
 }
 
 func (bbf *BitBucketFactory) Create(
-	user, token, cloneType string) Provider {
+	user, token, cloneType string) RepositoryProvider {
 
 	bitBucketInstance.User = user
 	bitBucketInstance.Token = token

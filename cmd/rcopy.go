@@ -38,7 +38,7 @@ func main() {
 	}
 }
 
-func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.Provider {
+func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.RepositoryProvider {
 	secret := (*secrets)[provider]
 
 	switch provider {
@@ -56,7 +56,7 @@ func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.
 	}
 }
 
-func process(provider clients.Provider, repo util.ConfigRepo, store string) {
+func process(provider clients.RepositoryProvider, repo util.ConfigRepo, store string) {
 	providerRepos, err := extractRepos(provider, repo)
 	if err != nil {
 		fmt.Printf("cannot get github repos, with error: '%v'", err)
@@ -70,7 +70,7 @@ func process(provider clients.Provider, repo util.ConfigRepo, store string) {
 	}
 }
 
-func extractRepos(provider clients.Provider, config util.ConfigRepo) ([]clients.Repo, error) {
+func extractRepos(provider clients.RepositoryProvider, config util.ConfigRepo) ([]clients.Repo, error) {
 	providerRepos, err := provider.GetRepos()
 	if err != nil {
 		return nil, fmt.Errorf("cannot get github repos, with error: '%v'", providerRepos)

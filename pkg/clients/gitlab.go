@@ -35,9 +35,9 @@ var gitLabInstance = GitLab{
 
 var GitLabFactoryInstance = GitLabFactory("gitlab")
 
-var _ Provider = &gitLabInstance
+var _ RepositoryProvider = &gitLabInstance
 
-var _ ProviderFactory = &GitLabFactoryInstance
+var _ RepositoryProviderFactory = &GitLabFactoryInstance
 
 func (gl *GitLab) GetRepos() ([]Repo, error) {
 	url := gl.URLFunc(gl.User)
@@ -99,7 +99,7 @@ func convertGitLabRepo(gitlabRepo glRepo, cloneType string) Repo {
 }
 
 func (glf *GitLabFactory) Create(
-	user, token, cloneType string) Provider {
+	user, token, cloneType string) RepositoryProvider {
 
 	gitLabInstance.User = user
 	gitLabInstance.Token = token

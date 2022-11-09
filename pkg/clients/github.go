@@ -33,9 +33,9 @@ var gitHubInstance = GitHub{
 
 var GitHubFactoryInstance = GitHubFactory("github")
 
-var _ Provider = &gitHubInstance
+var _ RepositoryProvider = &gitHubInstance
 
-var _ ProviderFactory = &GitHubFactoryInstance
+var _ RepositoryProviderFactory = &GitHubFactoryInstance
 
 func (gh *GitHub) GetRepos() ([]Repo, error) {
 	fmt.Printf("repos url: '%v'\n", gh.URL.String())
@@ -95,7 +95,7 @@ func convertGitHubRepo(githubRepo ghRepo, cloneType string) Repo {
 }
 
 func (ghf *GitHubFactory) Create(
-	user, token, cloneType string) Provider {
+	user, token, cloneType string) RepositoryProvider {
 
 	gitHubInstance.Token = token
 	gitHubInstance.CloneType = cloneType

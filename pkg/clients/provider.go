@@ -1,5 +1,5 @@
 package clients
 
-type Provider interface {
+type RepositoryProvider interface {
 	GetRepos() ([]Repo, error)
 }
