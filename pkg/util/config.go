@@ -6,8 +6,8 @@ import (
 )
 
 type Config struct {
-	Providers map[string]ConfigRepo `yaml:"providers"`
-	Storage   storage               `yaml:"storage"`
+	RepositoryProviders map[string]ConfigRepo `yaml:"providers"`
+	Storage             storage               `yaml:"storage"`
 }
 
 type ConfigRepo struct {

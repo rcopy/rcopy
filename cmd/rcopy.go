@@ -29,7 +29,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	for provider, cfg := range config.Providers {
+	for provider, cfg := range config.RepositoryProviders {
 		process(
 			resolveProvider(provider, cfg.CloneType, secrets),
 			cfg,
