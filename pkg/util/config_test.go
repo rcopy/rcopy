@@ -40,9 +40,9 @@ func TestLoadConfigSuccess(t *testing.T) {
 	}
 
 	if !reflect.DeepEqual(val.Storage, storage) ||
-		!reflect.DeepEqual(val.RepositoryProviders.Github, github) ||
-		!reflect.DeepEqual(val.RepositoryProviders.Gitlab, gitlab) ||
-		!reflect.DeepEqual(val.RepositoryProviders.Bitbucket, bitbucket) {
+		!reflect.DeepEqual(val.RepositoryProviders["github"], github) ||
+		!reflect.DeepEqual(val.RepositoryProviders["gitlab"], gitlab) ||
+		!reflect.DeepEqual(val.RepositoryProviders["bitbucket"], bitbucket) {
 		t.Fatalf(errorMsg)
 	}
 }

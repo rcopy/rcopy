@@ -35,7 +35,8 @@ func TestLoadSecretsSuccess(t *testing.T) {
 		Token: "bb-token",
 	}
 
-	if val.Github != github || val.Gitlab != gitlab || val.Bitbucket != bitbucket {
+	if (*val)["github"] != github || (*val)["gitlab"] != gitlab ||
+		(*val)["bitbucket"] != bitbucket {
 		t.Fatal(errorMsg)
 	}
 }
