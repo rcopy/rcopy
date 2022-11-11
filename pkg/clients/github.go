@@ -9,9 +9,12 @@ import (
 )
 
 type GitHub struct {
-	URL       *url.URL
-	Token     string
-	CloneType string
+	URL           *url.URL
+	User          string
+	Token         string
+	CloneType     string
+	name          string
+	remoteURLTmpl string
 }
 
 type ghRepo struct {
@@ -20,7 +23,8 @@ type ghRepo struct {
 	SshURL  string `json:"ssh_url"`
 }
 
-type GitHubFactory string
+type GitHubFactory struct {
+}
 
 var gitHubInstance = GitHub{
 	URL: &url.URL{
@@ -29,9 +33,11 @@ var gitHubInstance = GitHub{
 		Path:     "/user/repos",
 		RawQuery: "visibility=all",
 	},
+	name:          "github",
+	remoteURLTmpl: "git@github.com:%v/%v.git",
 }
 
-var GitHubFactoryInstance = GitHubFactory("github")
+var GitHubFactoryInstance = GitHubFactory{}
 
 var _ RepositoryProvider = &gitHubInstance
 
@@ -68,6 +74,14 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 	return convertGitHubRepos(repos, gh.CloneType), nil
 }
 
+func (gh *GitHub) Name() string {
+	return gh.name
+}
+
+func (gh *GitHub) RemoteURL(name string) string {
+	return fmt.Sprintf(gh.remoteURLTmpl, gh.User, name)
+}
+
 func convertGitHubRepos(githubRepos []ghRepo, cloneType string) []Repo {
 	result := make([]Repo, len(githubRepos))
 
@@ -97,12 +111,9 @@ func convertGitHubRepo(githubRepo ghRepo, cloneType string) Repo {
 func (ghf *GitHubFactory) Create(
 	user, token, cloneType string) RepositoryProvider {
 
+	gitHubInstance.User = user
 	gitHubInstance.Token = token
 	gitHubInstance.CloneType = cloneType
 
 	return &gitHubInstance
-}
-
-func (ghf *GitHubFactory) Name() string {
-	return string(*ghf)
 }

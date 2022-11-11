@@ -9,10 +9,12 @@ import (
 )
 
 type GitLab struct {
-	URLFunc   func(user string) *url.URL
-	User      string
-	Token     string
-	CloneType string
+	URLFunc       func(user string) *url.URL
+	User          string
+	Token         string
+	CloneType     string
+	name          string
+	remoteURLTmpl string
 }
 
 type glRepo struct {
@@ -21,7 +23,8 @@ type glRepo struct {
 	SshURL  string `json:"ssh_url_to_repo"`
 }
 
-type GitLabFactory string
+type GitLabFactory struct {
+}
 
 var gitLabInstance = GitLab{
 	URLFunc: func(user string) *url.URL {
@@ -31,9 +34,11 @@ var gitLabInstance = GitLab{
 			Path:   fmt.Sprintf("/api/v4/users/%v/projects", user),
 		}
 	},
+	name:          "gitlab",
+	remoteURLTmpl: "git@gitlab.com:%v/%v.git",
 }
 
-var GitLabFactoryInstance = GitLabFactory("gitlab")
+var GitLabFactoryInstance = GitLabFactory{}
 
 var _ RepositoryProvider = &gitLabInstance
 
@@ -72,6 +77,14 @@ func (gl *GitLab) GetRepos() ([]Repo, error) {
 	return convertGitLabRepos(repos, gl.CloneType), nil
 }
 
+func (gl *GitLab) Name() string {
+	return gl.name
+}
+
+func (gl *GitLab) RemoteURL(name string) string {
+	return fmt.Sprintf(gl.remoteURLTmpl, gl.User, name)
+}
+
 func convertGitLabRepos(gitlabRepos []glRepo, cloneType string) []Repo {
 	result := make([]Repo, len(gitlabRepos))
 
@@ -106,8 +119,4 @@ func (glf *GitLabFactory) Create(
 	gitLabInstance.CloneType = cloneType
 
 	return &gitLabInstance
-}
-
-func (glf *GitLabFactory) Name() string {
-	return string(*glf)
 }

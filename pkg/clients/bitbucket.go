@@ -9,10 +9,12 @@ import (
 )
 
 type BitBucket struct {
-	URL       *url.URL
-	User      string
-	Token     string
-	CloneType string
+	URL           *url.URL
+	User          string
+	Token         string
+	CloneType     string
+	name          string
+	remoteURLTmpl string
 }
 
 type bbRepo struct {
@@ -28,7 +30,8 @@ type Links struct {
 	Clone []map[string]string `json:"clone"`
 }
 
-type BitBucketFactory string
+type BitBucketFactory struct {
+}
 
 var bitBucketInstance = BitBucket{
 	URL: &url.URL{
@@ -37,9 +40,11 @@ var bitBucketInstance = BitBucket{
 		Path:     "/2.0/repositories",
 		RawQuery: "role=owner",
 	},
+	name:          "bitbucket",
+	remoteURLTmpl: "git@bitbucket.org:%v/%v.git",
 }
 
-var BitBucketFactoryInstance = BitBucketFactory("bitbucket")
+var BitBucketFactoryInstance = BitBucketFactory{}
 
 var _ RepositoryProvider = &bitBucketInstance
 var _ RepositoryProviderFactory = &BitBucketFactoryInstance
@@ -73,6 +78,14 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	}
 
 	return convertBBRepos(repo.Values, bb.CloneType), nil
+}
+
+func (bb *BitBucket) Name() string {
+	return bb.name
+}
+
+func (bb *BitBucket) RemoteURL(name string) string {
+	return fmt.Sprintf(bb.remoteURLTmpl, bb.User, name)
 }
 
 func convertBBRepos(values []value, cloneType string) []Repo {
@@ -119,8 +132,4 @@ func (bbf *BitBucketFactory) Create(
 	bitBucketInstance.CloneType = cloneType
 
 	return &bitBucketInstance
-}
-
-func (bbf *BitBucketFactory) Name() string {
-	return string(*bbf)
 }

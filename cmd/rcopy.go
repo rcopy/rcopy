@@ -29,9 +29,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	providers := map[string]clients.RepositoryProvider{}
+	for provider, cfg := range config.RepositoryProviders {
+		providers[provider] = resolveProvider(provider, cfg.CloneType, secrets)
+	}
+
 	for provider, cfg := range config.RepositoryProviders {
 		process(
-			resolveProvider(provider, cfg.CloneType, secrets),
+			providers[provider],
+			providers,
 			cfg,
 			store,
 		)
@@ -56,14 +62,25 @@ func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.
 	}
 }
 
-func process(provider clients.RepositoryProvider, repo util.ConfigRepo, store string) {
+func process(provider clients.RepositoryProvider,
+	providers map[string]clients.RepositoryProvider,
+	repo util.ConfigRepo, store string) {
 	providerRepos, err := extractRepos(provider, repo)
 	if err != nil {
 		fmt.Printf("cannot get github repos, with error: '%v'", err)
 		os.Exit(1)
 	}
-	fmt.Printf("%vRepos: %v\n", provider, providerRepos)
-	err = cloneRepos(providerRepos, store)
+	fmt.Printf("%vRepos: %v\n", provider.Name(), providerRepos)
+
+	anotherProviders := []clients.RepositoryProvider{}
+
+	for name, prv := range providers {
+		if name != provider.Name() {
+			anotherProviders = append(anotherProviders, prv)
+		}
+	}
+
+	err = dupRepos(providerRepos, anotherProviders, store)
 	if err != nil {
 		fmt.Printf("cannot clone repos with error '%v'\n", err)
 		os.Exit(1)
@@ -96,7 +113,7 @@ func extractRepos(provider clients.RepositoryProvider, config util.ConfigRepo) (
 	return repos, nil
 }
 
-func cloneRepos(repos []clients.Repo, store string) error {
+func dupRepos(repos []clients.Repo, providers []clients.RepositoryProvider, store string) (errResult error) {
 	for _, repo := range repos {
 		repoDir := path.Join(store, repo.Name)
 		err := clients.GitInstance.Clone(repo.CloneURL, repoDir)
@@ -107,7 +124,41 @@ func cloneRepos(repos []clients.Repo, store string) error {
 				repoDir)
 		} else {
 			return fmt.Errorf("clone failed with error: '%v'\n", err)
+		}
 
+		var workDir string
+
+		workDir, err = os.Getwd()
+		if err != nil {
+			return fmt.Errorf("internal err: '%v'\n", err)
+		}
+		curDir := workDir
+
+		err = os.Chdir(repoDir)
+		if err != nil {
+			return fmt.Errorf("cannot set dir err: '%v'\n", err)
+		}
+
+		defer func() {
+			err = os.Chdir(curDir)
+			if err != nil {
+				setDirErr := fmt.Errorf("cannot set dir err: '%v'\n", err)
+				if errResult == nil {
+					errResult = setDirErr
+				} else {
+					errResult = fmt.Errorf("mutliple errors: '%v' and '%v'\n", errResult, setDirErr)
+				}
+			}
+		}()
+
+		for _, provider := range providers {
+			remoteURL := provider.RemoteURL(repo.Name)
+			err = clients.GitInstance.RemoteAdd(provider.Name(), remoteURL)
+			if err == nil {
+				fmt.Printf("succecssul set remote for '%v' to '%v'\n", repoDir, remoteURL)
+			} else {
+				return fmt.Errorf("set remote failed with error: '%v'\n", err)
+			}
 		}
 	}
 
