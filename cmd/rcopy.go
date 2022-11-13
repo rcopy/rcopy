@@ -31,7 +31,7 @@ func main() {
 
 	providers := map[string]clients.RepositoryProvider{}
 	for provider, cfg := range config.RepositoryProviders {
-		providers[provider] = resolveProvider(provider, cfg.CloneType, secrets)
+		providers[provider] = resolveProvider(provider, cfg.Prototype, secrets)
 	}
 
 	for provider, cfg := range config.RepositoryProviders {
@@ -44,19 +44,19 @@ func main() {
 	}
 }
 
-func resolveProvider(provider, cloneType string, secrets *util.Secrets) clients.RepositoryProvider {
+func resolveProvider(provider, prototype string, secrets *util.Secrets) clients.RepositoryProvider {
 	secret := (*secrets)[provider]
 
 	switch provider {
 	case "github":
 		return clients.GitHubFactoryInstance.Create(
-			secret.User, secret.Token, cloneType)
+			secret.User, secret.Token, prototype)
 	case "gitlab":
 		return clients.GitLabFactoryInstance.Create(
-			secret.User, secret.Token, cloneType)
+			secret.User, secret.Token, prototype)
 	case "bitbucket":
 		return clients.BitBucketFactoryInstance.Create(
-			secret.User, secret.Token, cloneType)
+			secret.User, secret.Token, prototype)
 	default:
 		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
 	}

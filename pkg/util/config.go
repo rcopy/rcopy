@@ -11,7 +11,7 @@ type Config struct {
 }
 
 type ConfigRepo struct {
-	CloneType string `yaml:"clone_type"`
+	Prototype string `yaml:"prototype"`
 	Repos     []repo `yaml:"repos"`
 }
 

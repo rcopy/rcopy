@@ -12,7 +12,7 @@ type BitBucket struct {
 	URL           *url.URL
 	User          string
 	Token         string
-	CloneType     string
+	Prototype     string
 	name          string
 	remoteURLTmpl string
 }
@@ -77,7 +77,7 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(bytes), err)
 	}
 
-	return convertBBRepos(repo.Values, bb.CloneType), nil
+	return convertBBRepos(repo.Values, bb.Prototype), nil
 }
 
 func (bb *BitBucket) Name() string {
@@ -88,20 +88,20 @@ func (bb *BitBucket) RemoteURL(name string) string {
 	return fmt.Sprintf(bb.remoteURLTmpl, bb.User, name)
 }
 
-func convertBBRepos(values []value, cloneType string) []Repo {
+func convertBBRepos(values []value, prototype string) []Repo {
 	result := make([]Repo, len(values))
 
 	for i, value := range values {
-		result[i] = convertBBRepo(value, cloneType)
+		result[i] = convertBBRepo(value, prototype)
 	}
 
 	return result
 }
 
-func convertBBRepo(value value, cloneType string) Repo {
+func convertBBRepo(value value, prototype string) Repo {
 	var scheme string
 
-	switch cloneType {
+	switch prototype {
 	case "http":
 		scheme = "https"
 	case "ssh":
@@ -125,11 +125,11 @@ func chooseURLByScheme(urls []map[string]string, scheme string) map[string]strin
 }
 
 func (bbf *BitBucketFactory) Create(
-	user, token, cloneType string) RepositoryProvider {
+	user, token, prototype string) RepositoryProvider {
 
 	bitBucketInstance.User = user
 	bitBucketInstance.Token = token
-	bitBucketInstance.CloneType = cloneType
+	bitBucketInstance.Prototype = prototype
 
 	return &bitBucketInstance
 }

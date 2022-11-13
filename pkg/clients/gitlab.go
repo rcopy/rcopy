@@ -12,7 +12,7 @@ type GitLab struct {
 	URLFunc       func(user string) *url.URL
 	User          string
 	Token         string
-	CloneType     string
+	Prototype     string
 	name          string
 	remoteURLTmpl string
 }
@@ -74,7 +74,7 @@ func (gl *GitLab) GetRepos() ([]Repo, error) {
 		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(bytes), err)
 	}
 
-	return convertGitLabRepos(repos, gl.CloneType), nil
+	return convertGitLabRepos(repos, gl.Prototype), nil
 }
 
 func (gl *GitLab) Name() string {
@@ -85,20 +85,20 @@ func (gl *GitLab) RemoteURL(name string) string {
 	return fmt.Sprintf(gl.remoteURLTmpl, gl.User, name)
 }
 
-func convertGitLabRepos(gitlabRepos []glRepo, cloneType string) []Repo {
+func convertGitLabRepos(gitlabRepos []glRepo, prototype string) []Repo {
 	result := make([]Repo, len(gitlabRepos))
 
 	for i, glRepo := range gitlabRepos {
-		result[i] = convertGitLabRepo(glRepo, cloneType)
+		result[i] = convertGitLabRepo(glRepo, prototype)
 	}
 
 	return result
 }
 
-func convertGitLabRepo(gitlabRepo glRepo, cloneType string) Repo {
+func convertGitLabRepo(gitlabRepo glRepo, prototype string) Repo {
 	var cloneURL string
 
-	switch cloneType {
+	switch prototype {
 	case "http":
 		cloneURL = gitlabRepo.HttpURL
 	case "ssh":
@@ -112,11 +112,11 @@ func convertGitLabRepo(gitlabRepo glRepo, cloneType string) Repo {
 }
 
 func (glf *GitLabFactory) Create(
-	user, token, cloneType string) RepositoryProvider {
+	user, token, prototype string) RepositoryProvider {
 
 	gitLabInstance.User = user
 	gitLabInstance.Token = token
-	gitLabInstance.CloneType = cloneType
+	gitLabInstance.Prototype = prototype
 
 	return &gitLabInstance
 }

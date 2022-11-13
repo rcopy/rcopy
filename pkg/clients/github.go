@@ -12,7 +12,7 @@ type GitHub struct {
 	URL           *url.URL
 	User          string
 	Token         string
-	CloneType     string
+	Protoype      string
 	name          string
 	remoteURLTmpl string
 }
@@ -71,7 +71,7 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(bytes), err)
 	}
 
-	return convertGitHubRepos(repos, gh.CloneType), nil
+	return convertGitHubRepos(repos, gh.Protoype), nil
 }
 
 func (gh *GitHub) Name() string {
@@ -82,20 +82,20 @@ func (gh *GitHub) RemoteURL(name string) string {
 	return fmt.Sprintf(gh.remoteURLTmpl, gh.User, name)
 }
 
-func convertGitHubRepos(githubRepos []ghRepo, cloneType string) []Repo {
+func convertGitHubRepos(githubRepos []ghRepo, protoype string) []Repo {
 	result := make([]Repo, len(githubRepos))
 
 	for i, ghRepo := range githubRepos {
-		result[i] = convertGitHubRepo(ghRepo, cloneType)
+		result[i] = convertGitHubRepo(ghRepo, protoype)
 	}
 
 	return result
 }
 
-func convertGitHubRepo(githubRepo ghRepo, cloneType string) Repo {
+func convertGitHubRepo(githubRepo ghRepo, prototype string) Repo {
 	var cloneURL string
 
-	switch cloneType {
+	switch prototype {
 	case "http":
 		cloneURL = githubRepo.HttpURL
 	case "ssh":
@@ -109,11 +109,11 @@ func convertGitHubRepo(githubRepo ghRepo, cloneType string) Repo {
 }
 
 func (ghf *GitHubFactory) Create(
-	user, token, cloneType string) RepositoryProvider {
+	user, token, prototype string) RepositoryProvider {
 
 	gitHubInstance.User = user
 	gitHubInstance.Token = token
-	gitHubInstance.CloneType = cloneType
+	gitHubInstance.Protoype = prototype
 
 	return &gitHubInstance
 }

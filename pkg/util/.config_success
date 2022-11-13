@@ -1,17 +1,17 @@
 providers:
   github:
-    clone_type: ssh
+    prototype: ssh
     repos:
       - name: "only_one"
 
   gitlab:
-    clone_type: http
+    prototype: http
     repos:
       - name: main
       - name: "another_repo"
 
   bitbucket:
-    clone_type: http
+    prototype: http
 
 storage:
   path: "/home/user/store"

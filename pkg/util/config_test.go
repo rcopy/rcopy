@@ -22,17 +22,17 @@ func TestLoadConfigSuccess(t *testing.T) {
 	}
 
 	github := ConfigRepo{
-		CloneType: "ssh",
+		Prototype: "ssh",
 		Repos:     []repo{{"only_one"}},
 	}
 
 	gitlab := ConfigRepo{
-		CloneType: "http",
+		Prototype: "http",
 		Repos:     []repo{{"main"}, {"another_repo"}},
 	}
 
 	bitbucket := ConfigRepo{
-		CloneType: "http",
+		Prototype: "http",
 	}
 
 	storage := storage{
