@@ -8,7 +8,7 @@ then
 fi
 
 ## DO NOT REMOVE space at begin: that for hide in history
-curl -X POST -H "Accept: application/vnd.github.v3+json" -H "Authorization: token $token" -d '{"name": "my_test_api", "visibility": "private", "private": true}' -s 'https://api.github.com/user/repos' | jq '.'
+curl -X POST -H "Accept: application/vnd.github.v3+json" -H "Authorization: token $token" -d '{"name": "my_test_api_gh", "visibility": "private", "private": true}' -s 'https://api.github.com/user/repos' | jq '.'
 
 ## Responses
 ### In case sucessfull created

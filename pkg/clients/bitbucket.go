@@ -1,6 +1,7 @@
 package clients
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
@@ -9,7 +10,7 @@ import (
 )
 
 type BitBucket struct {
-	URL           *url.URL
+	urlBase       *url.URL
 	User          string
 	Token         string
 	Prototype     string
@@ -30,15 +31,20 @@ type Links struct {
 	Clone []map[string]string `json:"clone"`
 }
 
+type bbReq struct {
+	SCM       string `json:"scm"`
+	IsPrivate bool   `json:"is_private"`
+}
+
 type BitBucketFactory struct {
 }
 
+var BB_STATUSES = map[int]bool{200: true, 201: true, 202: true, 204: true}
+
 var bitBucketInstance = BitBucket{
-	URL: &url.URL{
-		Scheme:   "https",
-		Host:     "api.bitbucket.org",
-		Path:     "/2.0/repositories",
-		RawQuery: "role=owner",
+	urlBase: &url.URL{
+		Scheme: "https",
+		Host:   "api.bitbucket.org",
 	},
 	name:          "bitbucket",
 	remoteURLTmpl: "git@bitbucket.org:%v/%v.git",
@@ -50,10 +56,17 @@ var _ RepositoryProvider = &bitBucketInstance
 var _ RepositoryProviderFactory = &BitBucketFactoryInstance
 
 func (bb *BitBucket) GetRepos() ([]Repo, error) {
-	fmt.Printf("repos url: '%v'\n", bb.URL.String())
+	url := &url.URL{
+		Scheme:   bb.urlBase.Scheme,
+		Host:     bb.urlBase.Host,
+		Path:     "/2.0/repositories",
+		RawQuery: "role=owner",
+	}
+
+	fmt.Printf("repos url: '%v'\n", url.String())
 	req := &http.Request{
 		Method: "GET",
-		URL:    bb.URL,
+		URL:    url,
 		Header: map[string][]string{},
 	}
 
@@ -62,22 +75,112 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	resp, err := http.DefaultClient.Do(req)
 
 	if err != nil {
-		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", req, err)
+		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
 	}
-	repo := bbRepo{}
-	var bytes []byte
 
-	bytes, err = ioutil.ReadAll(resp.Body)
+	if ok, found := BB_STATUSES[resp.StatusCode]; !ok || !found {
+		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	repo := bbRepo{}
+	var byteArray []byte
+
+	byteArray, err = ioutil.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
 
-	err = json.Unmarshal(bytes, &repo)
+	err = json.Unmarshal(byteArray, &repo)
 	if err != nil {
-		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(bytes), err)
+		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
 	}
 
 	return convertBBRepos(repo.Values, bb.Prototype), nil
+}
+
+func (bb *BitBucket) CreateRepo(name string) (*Repo, error) {
+	url := &url.URL{
+		Scheme: bb.urlBase.Scheme,
+		Host:   bb.urlBase.Host,
+		Path:   fmt.Sprintf("/2.0/repositories/%v/%v", bb.User, name),
+	}
+
+	fmt.Printf("create repo url: '%v'\n", url.String())
+	bbReq := &bbReq{
+		SCM:       "git",
+		IsPrivate: true,
+	}
+
+	body, err := json.Marshal(bbReq)
+
+	req := &http.Request{
+		Method: "POST",
+		URL:    url,
+		Header: map[string][]string{
+			"Content-Type": {"application/json"},
+		},
+		Body: ioutil.NopCloser(bytes.NewReader(body)),
+	}
+
+	req.SetBasicAuth(bb.User, bb.Token)
+
+	resp, err := http.DefaultClient.Do(req)
+
+	if err != nil {
+		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+	}
+
+	if ok, found := BB_STATUSES[resp.StatusCode]; !ok || !found {
+		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	repo := value{}
+	var byteArray []byte
+
+	byteArray, err = ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
+	}
+
+	err = json.Unmarshal(byteArray, &repo)
+	if err != nil {
+		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+	}
+
+	return convertBBRepo(repo, bb.Prototype), nil
+}
+
+func (bb *BitBucket) RemoveRepo(name string) error {
+	url := &url.URL{
+		Scheme: bb.urlBase.Scheme,
+		Host:   bb.urlBase.Host,
+		Path:   fmt.Sprintf("/2.0/repositories/%v/%v", bb.User, name),
+	}
+
+	fmt.Printf("remove repo url: '%v'\n", url.String())
+	req := &http.Request{
+		Method: "DELETE",
+		URL:    url,
+		Header: map[string][]string{},
+	}
+
+	req.SetBasicAuth(bb.User, bb.Token)
+
+	resp, err := http.DefaultClient.Do(req)
+
+	if err != nil {
+		return fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+	}
+
+	if ok, found := BB_STATUSES[resp.StatusCode]; !ok || !found {
+		return fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	return nil
+}
+
+func (bb *BitBucket) ExistsRepo(name string) (bool, error) {
+	return baseExistsRepo(bb, name)
 }
 
 func (bb *BitBucket) Name() string {
@@ -92,13 +195,13 @@ func convertBBRepos(values []value, prototype string) []Repo {
 	result := make([]Repo, len(values))
 
 	for i, value := range values {
-		result[i] = convertBBRepo(value, prototype)
+		result[i] = *convertBBRepo(value, prototype)
 	}
 
 	return result
 }
 
-func convertBBRepo(value value, prototype string) Repo {
+func convertBBRepo(value value, prototype string) *Repo {
 	var scheme string
 
 	switch prototype {
@@ -108,7 +211,7 @@ func convertBBRepo(value value, prototype string) Repo {
 		scheme = "ssh"
 	}
 
-	return Repo{
+	return &Repo{
 		Name:     value.Name,
 		CloneURL: chooseURLByScheme(value.Links.Clone, scheme)["href"],
 	}

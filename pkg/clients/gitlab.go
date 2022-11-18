@@ -1,6 +1,7 @@
 package clients
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
@@ -9,7 +10,7 @@ import (
 )
 
 type GitLab struct {
-	URLFunc       func(user string) *url.URL
+	urlBase       *url.URL
 	User          string
 	Token         string
 	Prototype     string
@@ -23,20 +24,24 @@ type glRepo struct {
 	SshURL  string `json:"ssh_url_to_repo"`
 }
 
+type glReq struct {
+	Name       string `json:"name"`
+	Visibility string `json:"visibility"`
+}
+
 type GitLabFactory struct {
 }
 
 var gitLabInstance = GitLab{
-	URLFunc: func(user string) *url.URL {
-		return &url.URL{
-			Scheme: "https",
-			Host:   "gitlab.com",
-			Path:   fmt.Sprintf("/api/v4/users/%v/projects", user),
-		}
+	urlBase: &url.URL{
+		Scheme: "https",
+		Host:   "gitlab.com",
 	},
 	name:          "gitlab",
 	remoteURLTmpl: "git@gitlab.com:%v/%v.git",
 }
+
+var GL_STATUSES = map[int]bool{200: true, 201: true, 202: true, 204: true}
 
 var GitLabFactoryInstance = GitLabFactory{}
 
@@ -45,36 +50,135 @@ var _ RepositoryProvider = &gitLabInstance
 var _ RepositoryProviderFactory = &GitLabFactoryInstance
 
 func (gl *GitLab) GetRepos() ([]Repo, error) {
-	url := gl.URLFunc(gl.User)
+	url := &url.URL{
+		Scheme: gl.urlBase.Scheme,
+		Host:   gl.urlBase.Host,
+		Path:   fmt.Sprintf("/api/v4/users/%v/projects", gl.User),
+	}
 
 	fmt.Printf("repos url: '%v'\n", url.String())
 	req := &http.Request{
 		Method: "GET",
 		URL:    url,
 		Header: map[string][]string{
-			"Authorization": {fmt.Sprintf("token %v", gl.Token)},
 			"PRIVATE-TOKEN": {gl.Token},
 		},
 	}
 	resp, err := http.DefaultClient.Do(req)
 
 	if err != nil {
-		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", req, err)
+		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
 	}
-	repos := []glRepo{}
-	var bytes []byte
 
-	bytes, err = ioutil.ReadAll(resp.Body)
+	if ok, found := GL_STATUSES[resp.StatusCode]; !ok || !found {
+		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	repos := []glRepo{}
+	var byteArray []byte
+
+	byteArray, err = ioutil.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
 
-	err = json.Unmarshal(bytes, &repos)
+	err = json.Unmarshal(byteArray, &repos)
 	if err != nil {
-		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(bytes), err)
+		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
 	}
 
 	return convertGitLabRepos(repos, gl.Prototype), nil
+}
+
+func (gl *GitLab) CreateRepo(name string) (*Repo, error) {
+	url := &url.URL{
+		Scheme: gl.urlBase.Scheme,
+		Host:   gl.urlBase.Host,
+		Path:   "/api/v4/projects",
+	}
+
+	fmt.Printf("create repo url: '%v'\n", url.String())
+
+	glReq := &glReq{
+		Name:       name,
+		Visibility: "private",
+	}
+
+	body, err := json.Marshal(glReq)
+	if err != nil {
+		return nil, fmt.Errorf("cannot marshal body: '%v', with error: '%v'", glReq, err)
+	}
+
+	req := &http.Request{
+		Method: "POST",
+		URL:    url,
+		Header: map[string][]string{
+			"Content-Type":  {"application/json"},
+			"PRIVATE-TOKEN": {gl.Token},
+		},
+		Body: ioutil.NopCloser(bytes.NewReader(body)),
+	}
+	resp, err := http.DefaultClient.Do(req)
+
+	if err != nil {
+		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+	}
+
+	if ok, found := GL_STATUSES[resp.StatusCode]; !ok || !found {
+		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	repo := glRepo{}
+	var byteArray []byte
+
+	byteArray, err = ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
+	}
+
+	err = json.Unmarshal(byteArray, &repo)
+	if err != nil {
+		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+	}
+
+	return convertGitLabRepo(repo, gl.Prototype), nil
+}
+
+func (gl *GitLab) RemoveRepo(name string) error {
+	name, rawName := fullNameRepo(gl.User, name)
+	url := &url.URL{
+		Scheme: gl.urlBase.Scheme,
+		Host:   gl.urlBase.Host,
+		// see [net.url.EscapedPath]
+		Path:    "/api/v4/projects/" + name,
+		RawPath: "/api/v4/projects/" + rawName,
+	}
+
+	fmt.Printf("remove repo url: '%v'\n", url.String())
+
+	req := &http.Request{
+		Method: "DELETE",
+		URL:    url,
+		Header: map[string][]string{
+			"PRIVATE-TOKEN": {gl.Token},
+		},
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+
+	if err != nil {
+		return fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+	}
+
+	if ok, found := GL_STATUSES[resp.StatusCode]; !ok || !found {
+		return fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	return nil
+}
+
+func (gl *GitLab) ExistsRepo(name string) (bool, error) {
+	return baseExistsRepo(gl, name)
 }
 
 func (gl *GitLab) Name() string {
@@ -89,13 +193,13 @@ func convertGitLabRepos(gitlabRepos []glRepo, prototype string) []Repo {
 	result := make([]Repo, len(gitlabRepos))
 
 	for i, glRepo := range gitlabRepos {
-		result[i] = convertGitLabRepo(glRepo, prototype)
+		result[i] = *convertGitLabRepo(glRepo, prototype)
 	}
 
 	return result
 }
 
-func convertGitLabRepo(gitlabRepo glRepo, prototype string) Repo {
+func convertGitLabRepo(gitlabRepo glRepo, prototype string) *Repo {
 	var cloneURL string
 
 	switch prototype {
@@ -105,10 +209,14 @@ func convertGitLabRepo(gitlabRepo glRepo, prototype string) Repo {
 		cloneURL = gitlabRepo.SshURL
 	}
 
-	return Repo{
+	return &Repo{
 		Name:     gitlabRepo.Name,
 		CloneURL: cloneURL,
 	}
+}
+
+func fullNameRepo(user, name string) (string, string) {
+	return user + "/" + name, user + "%2F" + name
 }
 
 func (glf *GitLabFactory) Create(

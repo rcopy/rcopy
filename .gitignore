@@ -25,3 +25,6 @@
 
 # final artifact
 /cmd/rcopy
+
+# temporary logs
+log

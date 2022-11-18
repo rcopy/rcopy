@@ -9,7 +9,7 @@ then
 fi
 
 ## DO NOT REMOVE space at begin: that for hide in history
- curl -s -X POST -H 'Content-Type: application/json' "https://api.bitbucket.org/2.0/repositories/${user}/my_test_api" -u "$user:$password" -d '{"scm": "git", "is_private": "true"}' | jq '.'
+ curl -s -X POST -H 'Content-Type: application/json' "https://api.bitbucket.org/2.0/repositories/${user}/my_test_api_bb" -u "$user:$password" -d '{"scm": "git", "is_private": "true"}' | jq '.'
 
 ## Responses
 ### In case repository succesfully crated

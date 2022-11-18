@@ -1,6 +1,7 @@
 package clients
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
@@ -9,10 +10,10 @@ import (
 )
 
 type GitHub struct {
-	URL           *url.URL
+	urlBase       *url.URL
 	User          string
 	Token         string
-	Protoype      string
+	Prototype     string
 	name          string
 	remoteURLTmpl string
 }
@@ -23,19 +24,25 @@ type ghRepo struct {
 	SshURL  string `json:"ssh_url"`
 }
 
+type ghReq struct {
+	Name       string `json:"name"`
+	Visibility string `json:"visibility"`
+	Private    bool   `json:"private"`
+}
+
 type GitHubFactory struct {
 }
 
 var gitHubInstance = GitHub{
-	URL: &url.URL{
-		Scheme:   "https",
-		Host:     "api.github.com",
-		Path:     "/user/repos",
-		RawQuery: "visibility=all",
+	urlBase: &url.URL{
+		Scheme: "https",
+		Host:   "api.github.com",
 	},
 	name:          "github",
 	remoteURLTmpl: "git@github.com:%v/%v.git",
 }
+
+var GH_STATUSES = map[int]bool{200: true, 201: true, 202: true, 204: true}
 
 var GitHubFactoryInstance = GitHubFactory{}
 
@@ -44,10 +51,17 @@ var _ RepositoryProvider = &gitHubInstance
 var _ RepositoryProviderFactory = &GitHubFactoryInstance
 
 func (gh *GitHub) GetRepos() ([]Repo, error) {
-	fmt.Printf("repos url: '%v'\n", gh.URL.String())
+	url := &url.URL{
+		Scheme:   gh.urlBase.Scheme,
+		Host:     gh.urlBase.Host,
+		Path:     "/user/repos",
+		RawQuery: "visibility=all",
+	}
+
+	fmt.Printf("repos url: '%v'\n", url.String())
 	req := &http.Request{
 		Method: "GET",
-		URL:    gh.URL,
+		URL:    url,
 		Header: map[string][]string{
 			"Authorization": {fmt.Sprintf("token %v", gh.Token)},
 			"Accept":        {"application/vnd.github.v3+json"},
@@ -56,22 +70,115 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 	resp, err := http.DefaultClient.Do(req)
 
 	if err != nil {
-		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", req, err)
+		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
 	}
-	repos := []ghRepo{}
-	var bytes []byte
 
-	bytes, err = ioutil.ReadAll(resp.Body)
+	if ok, found := GH_STATUSES[resp.StatusCode]; !ok || !found {
+		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	repos := []ghRepo{}
+	var byteArray []byte
+
+	byteArray, err = ioutil.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
 
-	err = json.Unmarshal(bytes, &repos)
+	err = json.Unmarshal(byteArray, &repos)
 	if err != nil {
-		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(bytes), err)
+		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
 	}
 
-	return convertGitHubRepos(repos, gh.Protoype), nil
+	return convertGitHubRepos(repos, gh.Prototype), nil
+}
+
+func (gh *GitHub) CreateRepo(name string) (*Repo, error) {
+	url := &url.URL{
+		Scheme: gh.urlBase.Scheme,
+		Host:   gh.urlBase.Host,
+		Path:   "/user/repos",
+	}
+
+	fmt.Printf("create repo url: '%v'\n", url.String())
+
+	ghReq := &ghReq{
+		Name:       name,
+		Visibility: "private",
+		Private:    true,
+	}
+
+	body, err := json.Marshal(ghReq)
+	if err != nil {
+		return nil, fmt.Errorf("cannot marshal body: '%v' with error: '%v'", ghReq, err)
+	}
+	req := &http.Request{
+		Method: "POST",
+		URL:    url,
+		Header: map[string][]string{
+			"Authorization": {fmt.Sprintf("token %v", gh.Token)},
+			"Accept":        {"application/vnd.github.v3+json"},
+		},
+		Body: ioutil.NopCloser(bytes.NewReader(body)),
+	}
+	resp, err := http.DefaultClient.Do(req)
+
+	if err != nil {
+		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+	}
+
+	if ok, found := GH_STATUSES[resp.StatusCode]; !ok || !found {
+		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+	repos := ghRepo{}
+	var byteArray []byte
+
+	byteArray, err = ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
+	}
+
+	err = json.Unmarshal(byteArray, &repos)
+	if err != nil {
+		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+	}
+
+	return convertGitHubRepo(repos, gh.Prototype), nil
+
+}
+
+func (gh *GitHub) RemoveRepo(name string) error {
+	url := &url.URL{
+		Scheme: gh.urlBase.Scheme,
+		Host:   gh.urlBase.Host,
+		Path:   fmt.Sprintf("/repos/%v/%v", gh.User, name),
+	}
+
+	fmt.Printf("remove repo url: '%v'\n", url.String())
+
+	req := &http.Request{
+		Method: "DELETE",
+		URL:    url,
+		Header: map[string][]string{
+			"Authorization": {fmt.Sprintf("token %v", gh.Token)},
+			"Accept":        {"application/vnd.github.v3+json"},
+		},
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+	}
+
+	if ok, found := GH_STATUSES[resp.StatusCode]; !ok || !found {
+		return fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+	}
+
+	return nil
+}
+
+func (gh *GitHub) ExistsRepo(name string) (bool, error) {
+	return baseExistsRepo(gh, name)
 }
 
 func (gh *GitHub) Name() string {
@@ -86,13 +193,13 @@ func convertGitHubRepos(githubRepos []ghRepo, protoype string) []Repo {
 	result := make([]Repo, len(githubRepos))
 
 	for i, ghRepo := range githubRepos {
-		result[i] = convertGitHubRepo(ghRepo, protoype)
+		result[i] = *convertGitHubRepo(ghRepo, protoype)
 	}
 
 	return result
 }
 
-func convertGitHubRepo(githubRepo ghRepo, prototype string) Repo {
+func convertGitHubRepo(githubRepo ghRepo, prototype string) *Repo {
 	var cloneURL string
 
 	switch prototype {
@@ -102,7 +209,7 @@ func convertGitHubRepo(githubRepo ghRepo, prototype string) Repo {
 		cloneURL = githubRepo.SshURL
 	}
 
-	return Repo{
+	return &Repo{
 		Name:     githubRepo.Name,
 		CloneURL: cloneURL,
 	}
@@ -113,7 +220,7 @@ func (ghf *GitHubFactory) Create(
 
 	gitHubInstance.User = user
 	gitHubInstance.Token = token
-	gitHubInstance.Protoype = prototype
+	gitHubInstance.Prototype = prototype
 
 	return &gitHubInstance
 }

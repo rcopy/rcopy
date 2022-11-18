@@ -9,7 +9,7 @@ fi
 
 
 ## DO NOT REMOVE space at begin: that for hide in history
- curl -s -X DELETE -H "PRIVATE-TOKEN: $token" "https://gitlab.com/api/v4/projects/dimkarp93%2Fmy_api_test" | jq '.'
+ curl -s -X DELETE -H "PRIVATE-TOKEN: $token" "https://gitlab.com/api/v4/projects/dimkarp93%2Fmy_test_api_gh" | jq '.'
 
 ## Response
 

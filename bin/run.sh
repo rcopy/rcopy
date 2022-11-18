@@ -2,4 +2,4 @@
 
 cd "$(dirname "$0")/../cmd"
 
-go run rcopy.go $@
+go run rcopy.go $@ | tee "../log"

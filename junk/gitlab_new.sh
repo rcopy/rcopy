@@ -9,7 +9,7 @@ fi
 
 
 ## DO NOT REMOVE space at begin: that for hide in history
- curl -s -X POST -H 'Content-Type: application/json' -H "PRIVATE-TOKEN: $token" -d '{"name": "my_api_test", "visibility": "private"}' "https://gitlab.com/api/v4/projects" | jq '.'
+ curl -s -X POST -H 'Content-Type: application/json' -H "PRIVATE-TOKEN: $token" -d '{"name": "my_test_api_gl", "visibility": "private"}' "https://gitlab.com/api/v4/projects" | jq '.'
 
 ## Response
 

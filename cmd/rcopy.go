@@ -6,6 +6,7 @@ import (
 	"github.com/rcopy/rcopy/pkg/util"
 	"os"
 	"path"
+	"time"
 )
 
 func main() {
@@ -23,6 +24,15 @@ func main() {
 	}
 
 	store := config.Storage.Path
+	if _, err := os.Stat(store); err != nil {
+		if !os.IsExist(err) {
+			fmt.Printf("cannot check on exists path: %v with error: %v", store, err)
+			os.Exit(1)
+		}
+	} else {
+		os.RemoveAll(store)
+	}
+
 	err = os.MkdirAll(store, 0700)
 	if err != nil {
 		fmt.Printf("cannot create directory '%v' for storage with error: '%v'\n", store, err)
@@ -67,10 +77,10 @@ func process(provider clients.RepositoryProvider,
 	repo util.ConfigRepo, store string) {
 	providerRepos, err := extractRepos(provider, repo)
 	if err != nil {
-		fmt.Printf("cannot get github repos, with error: '%v'", err)
+		fmt.Printf("[from=%v] cannot get github repos, with error: '%v'\n", provider.Name(), err)
 		os.Exit(1)
 	}
-	fmt.Printf("%vRepos: %v\n", provider.Name(), providerRepos)
+	fmt.Printf("[from=%v] repos: %v\n", provider.Name(), providerRepos)
 
 	anotherProviders := []clients.RepositoryProvider{}
 
@@ -80,9 +90,9 @@ func process(provider clients.RepositoryProvider,
 		}
 	}
 
-	err = dupRepos(providerRepos, anotherProviders, store)
+	err = dupRepos(provider, providerRepos, anotherProviders, store)
 	if err != nil {
-		fmt.Printf("cannot clone repos with error '%v'\n", err)
+		fmt.Printf("[from=%v] cannot clone repos with error '%v'\n", provider.Name(), err)
 		os.Exit(1)
 	}
 }
@@ -104,7 +114,8 @@ func extractRepos(provider clients.RepositoryProvider, config util.ConfigRepo) (
 		if providerRepo, ok := repoDict[repo.Name]; ok {
 			repos = append(repos, providerRepo)
 		} else {
-			return nil, fmt.Errorf("repo '%v' marked as master in '%v', but it doesn't exist",
+			return nil, fmt.Errorf("[from=%v] repo '%v' marked as master in '%v', but it doesn't exist",
+				provider.Name(),
 				repo.Name,
 				provider)
 		}
@@ -113,17 +124,19 @@ func extractRepos(provider clients.RepositoryProvider, config util.ConfigRepo) (
 	return repos, nil
 }
 
-func dupRepos(repos []clients.Repo, providers []clients.RepositoryProvider, store string) (errResult error) {
+func dupRepos(sourceProvider clients.RepositoryProvider, repos []clients.Repo,
+	providers []clients.RepositoryProvider, store string) (errResult error) {
 	for _, repo := range repos {
 		repoDir := path.Join(store, repo.Name)
 		err := clients.GitInstance.Clone(repo.CloneURL, repoDir)
 		if err == nil {
-			fmt.Printf("successful cloned '%v' from '%v' into '%v'\n",
+			fmt.Printf("[from=%v] successful cloned '%v' from '%v' into '%v'\n",
+				sourceProvider.Name(),
 				repo.Name,
 				repo.CloneURL,
 				repoDir)
 		} else {
-			return fmt.Errorf("clone failed with error: '%v'\n", err)
+			return fmt.Errorf("[from=%v] clone failed with error: '%v'\n", sourceProvider.Name(), err)
 		}
 
 		var workDir string
@@ -151,14 +164,67 @@ func dupRepos(repos []clients.Repo, providers []clients.RepositoryProvider, stor
 			}
 		}()
 
-		for _, provider := range providers {
-			remoteURL := provider.RemoteURL(repo.Name)
-			err = clients.GitInstance.RemoteAdd(provider.Name(), remoteURL)
+		for _, destinationProvider := range providers {
+			remoteURL := destinationProvider.RemoteURL(repo.Name)
+			err = clients.GitInstance.RemoteAdd(destinationProvider.Name(), remoteURL)
 			if err == nil {
-				fmt.Printf("succecssul set remote for '%v' to '%v'\n", repoDir, remoteURL)
+				fmt.Printf("[from=%v] [to=%v] succecssul set remote for '%v' to '%v'\n",
+					sourceProvider.Name(),
+					destinationProvider.Name(),
+					repoDir,
+					remoteURL,
+				)
 			} else {
-				return fmt.Errorf("set remote failed with error: '%v'\n", err)
+				return fmt.Errorf("[from=%v] [to=%v] set remote failed with error: '%v'\n",
+					sourceProvider.Name(),
+					destinationProvider.Name(),
+					err,
+				)
 			}
+
+			exists, err := destinationProvider.ExistsRepo(repo.Name)
+			if err != nil {
+				return fmt.Errorf("[] [] cannot check repository: %v exists with error: %v\n",
+					exists,
+					err)
+			}
+
+			if exists {
+				err = destinationProvider.RemoveRepo(repo.Name)
+				if err != nil {
+					return fmt.Errorf("[from=%v] [to=%v] cannot remove repostory: %v with error: %v\n",
+						sourceProvider.Name(),
+						destinationProvider.Name(),
+						repo.Name,
+						err,
+					)
+				}
+			}
+
+			for exists, err = destinationProvider.ExistsRepo(repo.Name); exists && err != nil; {
+				time.Sleep(5 * time.Second)
+			}
+
+			if err != nil {
+				return fmt.Errorf("[] [] cannot check repository: %v exists with error: %v\n",
+					exists,
+					err)
+			}
+
+			newRepo, err := destinationProvider.CreateRepo(repo.Name)
+			if err != nil {
+				return fmt.Errorf("[from=%v] [to=%v] cannot create repostory: %v with error: %v",
+					sourceProvider.Name(),
+					destinationProvider.Name(),
+					repo.Name,
+					err,
+				)
+			}
+
+			fmt.Printf("[from=%v] [to=%v] create new repo: %v\n",
+				sourceProvider.Name(),
+				destinationProvider.Name(),
+				newRepo.Name)
 		}
 	}
 
