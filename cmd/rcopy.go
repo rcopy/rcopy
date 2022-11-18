@@ -165,23 +165,6 @@ func dupRepos(sourceProvider clients.RepositoryProvider, repos []clients.Repo,
 		}()
 
 		for _, destinationProvider := range providers {
-			remoteURL := destinationProvider.RemoteURL(repo.Name)
-			err = clients.GitInstance.RemoteAdd(destinationProvider.Name(), remoteURL)
-			if err == nil {
-				fmt.Printf("[from=%v] [to=%v] succecssul set remote for '%v' to '%v'\n",
-					sourceProvider.Name(),
-					destinationProvider.Name(),
-					repoDir,
-					remoteURL,
-				)
-			} else {
-				return fmt.Errorf("[from=%v] [to=%v] set remote failed with error: '%v'\n",
-					sourceProvider.Name(),
-					destinationProvider.Name(),
-					err,
-				)
-			}
-
 			exists, err := destinationProvider.ExistsRepo(repo.Name)
 			if err != nil {
 				return fmt.Errorf("[] [] cannot check repository: %v exists with error: %v\n",
@@ -225,6 +208,41 @@ func dupRepos(sourceProvider clients.RepositoryProvider, repos []clients.Repo,
 				sourceProvider.Name(),
 				destinationProvider.Name(),
 				newRepo.Name)
+
+			remoteURL := destinationProvider.RemoteURL(repo.Name)
+			err = clients.GitInstance.RemoteAdd(destinationProvider.Name(), remoteURL)
+			if err == nil {
+				fmt.Printf("[from=%v] [to=%v] succecssul set remote for '%v' to '%v'\n",
+					sourceProvider.Name(),
+					destinationProvider.Name(),
+					repoDir,
+					remoteURL,
+				)
+			} else {
+				return fmt.Errorf("[from=%v] [to=%v] set remote failed with error: '%v'\n",
+					sourceProvider.Name(),
+					destinationProvider.Name(),
+					err,
+				)
+			}
+
+			branch := "master"
+			err = clients.GitInstance.Push(destinationProvider.Name(), branch)
+			if err != nil {
+				return fmt.Errorf("[from=%v] [to=%v] cannot push repository: %v, branch: %v with error: %v",
+					sourceProvider.Name(),
+					destinationProvider.Name(),
+					repo.Name,
+					branch,
+					err,
+				)
+			}
+
+			fmt.Printf("[from=%v] [to=%v] successfull push repository: %v, branch: %v\n",
+				sourceProvider.Name(),
+				destinationProvider.Name(),
+				repo.Name,
+				branch)
 		}
 	}
 

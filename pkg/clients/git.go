@@ -22,6 +22,10 @@ func (g *Git) RemoteAdd(name, URL string) error {
 	return g.call(exec.Command(g.Path, "remote", "add", name, URL))
 }
 
+func (g *Git) Push(remote, branch string) error {
+	return g.call(exec.Command(g.Path, "push", "-u", remote, branch))
+}
+
 func (g *Git) call(cmd *exec.Cmd) error {
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
