@@ -3,8 +3,6 @@ package strategies
 import (
 	"fmt"
 	"github.com/rcopy/rcopy/pkg/clients"
-	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -51,28 +49,6 @@ func (p *MockProvider) Name() string {
 func (p *MockProvider) RemoteURL(name string) string {
 	p.remoteURLCnt++
 	return p.remoteURL(p, name)
-}
-
-func TestFactoryImpl(t *testing.T) {
-	init, err := InitFactoryInstance.Create("cleanup", nil)
-	if err != nil {
-		t.Fatal("cleanup init strategies must be created")
-	}
-
-	cleanUpAndNew := strings.Split(reflect.TypeOf(init).String(), ".")[1]
-	if cleanUpAndNew != "CleanUpAndNew" {
-		t.Fatalf("expect that create CleanUpAndNew, but created: '%v'", cleanUpAndNew)
-	}
-
-	init, err = InitFactoryInstance.Create("newif", nil)
-	if err != nil {
-		t.Fatal("newif init strategies must be created")
-	}
-
-	newIfNotExists := strings.Split(reflect.TypeOf(init).String(), ".")[1]
-	if newIfNotExists != "NewIfNotExists" {
-		t.Fatalf("expect that create NewIfNotExists, but created: '%v'", newIfNotExists)
-	}
 }
 
 func TestCleanUPExists(t *testing.T) {
