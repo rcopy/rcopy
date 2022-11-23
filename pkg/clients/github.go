@@ -177,7 +177,7 @@ func (gh *GitHub) RemoveRepo(name string) error {
 	return nil
 }
 
-func (gh *GitHub) ExistsRepo(name string) (bool, error) {
+func (gh *GitHub) ExistsRepo(name string) (bool, *Repo, error) {
 	return baseExistsRepo(gh, name)
 }
 

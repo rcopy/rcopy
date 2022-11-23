@@ -177,7 +177,7 @@ func (gl *GitLab) RemoveRepo(name string) error {
 	return nil
 }
 
-func (gl *GitLab) ExistsRepo(name string) (bool, error) {
+func (gl *GitLab) ExistsRepo(name string) (bool, *Repo, error) {
 	return baseExistsRepo(gl, name)
 }
 
