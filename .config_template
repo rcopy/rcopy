@@ -1,20 +1,24 @@
+providers:
   github:
-    prototype: ${protoype}
+    prototype: ${prototype} # ssh or http
     repos:
       - name: ${name}
       - name: ${name}
 
   gitlab:
-    prototype: ${protoype}
+    prototype: ${prototype} # ssh or http
     repos:
       - name: ${name}
       - name: ${name}
 
   bitbucket:
-    prototype: ${protoype}
+    prototype: ${prototype} # ssh or http
     repos:
       - name: ${name}
       - name: ${name}
 
 storage:
   path: ${path}
+
+init:
+  name: ${init_name} # newif or cleanup

@@ -179,7 +179,7 @@ func (bb *BitBucket) RemoveRepo(name string) error {
 	return nil
 }
 
-func (bb *BitBucket) ExistsRepo(name string) (bool, error) {
+func (bb *BitBucket) ExistsRepo(name string) (bool, *Repo, error) {
 	return baseExistsRepo(bb, name)
 }
 

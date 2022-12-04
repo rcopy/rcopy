@@ -39,7 +39,12 @@ func TestLoadConfigSuccess(t *testing.T) {
 		Path: "/home/user/store",
 	}
 
+	init := initConfig{
+		Name: "newif",
+	}
+
 	if !reflect.DeepEqual(val.Storage, storage) ||
+		!reflect.DeepEqual(val.Init, init) ||
 		!reflect.DeepEqual(val.RepositoryProviders["github"], github) ||
 		!reflect.DeepEqual(val.RepositoryProviders["gitlab"], gitlab) ||
 		!reflect.DeepEqual(val.RepositoryProviders["bitbucket"], bitbucket) {

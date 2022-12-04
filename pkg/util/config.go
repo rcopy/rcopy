@@ -8,6 +8,7 @@ import (
 type Config struct {
 	RepositoryProviders map[string]ConfigRepo `yaml:"providers"`
 	Storage             storage               `yaml:"storage"`
+	Init                initConfig            `yaml:"init"`
 }
 
 type ConfigRepo struct {
@@ -21,6 +22,10 @@ type repo struct {
 
 type storage struct {
 	Path string `yaml:"path"`
+}
+
+type initConfig struct {
+	Name string `yaml:"name"`
 }
 
 const config = ".config"
