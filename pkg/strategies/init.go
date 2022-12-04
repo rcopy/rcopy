@@ -62,12 +62,12 @@ func (c CleanUpAndNew) Init(name string) (*clients.Repo, error) {
 		for exists, _, err = c.provider.ExistsRepo(name); exists && err != nil; {
 			time.Sleep(5 * time.Second)
 		}
-	}
 
-	if err != nil {
-		return nil, fmt.Errorf("cannot check repository: %v exists with error: %v\n",
-			exists,
-			err)
+		if err != nil {
+			return nil, fmt.Errorf("cannot check repository: %v exists with error: %v\n",
+				exists,
+				err)
+		}
 	}
 
 	newRepo, err := c.provider.CreateRepo(name)
