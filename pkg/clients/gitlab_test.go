@@ -11,7 +11,7 @@ func TestGitLabGetReposFetchesAllPages(t *testing.T) {
 	var requestedPages []string
 	originalTransport := http.DefaultClient.Transport
 	http.DefaultClient.Transport = roundTripperFunc(func(r *http.Request) (*http.Response, error) {
-		if r.Method != http.MethodGet || r.URL.Path != "/api/v4/users/my-user/projects" || r.URL.Query().Get("per_page") != "100" {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v4/projects" || r.URL.Query().Get("membership") != "true" || r.URL.Query().Get("per_page") != "100" {
 			t.Errorf("request = %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
 		}
 		if got := r.Header.Get("PRIVATE-TOKEN"); got != "test-token" {

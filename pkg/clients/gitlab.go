@@ -57,8 +57,8 @@ func (gl *GitLab) GetRepos() ([]Repo, error) {
 		url := &url.URL{
 			Scheme:   gl.urlBase.Scheme,
 			Host:     gl.urlBase.Host,
-			Path:     fmt.Sprintf("/api/v4/users/%v/projects", gl.User),
-			RawQuery: fmt.Sprintf("per_page=%d&page=%d", perPage, page),
+			Path:     "/api/v4/projects",
+			RawQuery: fmt.Sprintf("membership=true&per_page=%d&page=%d", perPage, page),
 		}
 
 		fmt.Printf("repos url: '%v'\n", url.String())
