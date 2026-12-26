@@ -51,46 +51,50 @@ var _ RepositoryProvider = &gitHubInstance
 var _ RepositoryProviderFactory = &GitHubFactoryInstance
 
 func (gh *GitHub) GetRepos() ([]Repo, error) {
-	url := &url.URL{
-		Scheme:   gh.urlBase.Scheme,
-		Host:     gh.urlBase.Host,
-		Path:     "/user/repos",
-		RawQuery: "visibility=all",
+	const perPage = 100
+	allRepos := []ghRepo{}
+	for page := 1; ; page++ {
+		url := &url.URL{
+			Scheme:   gh.urlBase.Scheme,
+			Host:     gh.urlBase.Host,
+			Path:     "/user/repos",
+			RawQuery: fmt.Sprintf("visibility=all&per_page=%d&page=%d", perPage, page),
+		}
+
+		fmt.Printf("repos url: '%v'\n", url.String())
+		req := &http.Request{
+			Method: "GET",
+			URL:    url,
+			Header: map[string][]string{
+				"Authorization": {fmt.Sprintf("token %v", gh.Token)},
+				"Accept":        {"application/vnd.github.v3+json"},
+			},
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+		}
+		if ok, found := GH_STATUSES[resp.StatusCode]; !ok || !found {
+			_ = resp.Body.Close()
+			return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+		}
+
+		byteArray, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
+		}
+		pageRepos := []ghRepo{}
+		if err := json.Unmarshal(byteArray, &pageRepos); err != nil {
+			return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+		}
+		allRepos = append(allRepos, pageRepos...)
+		if len(pageRepos) < perPage {
+			break
+		}
 	}
 
-	fmt.Printf("repos url: '%v'\n", url.String())
-	req := &http.Request{
-		Method: "GET",
-		URL:    url,
-		Header: map[string][]string{
-			"Authorization": {fmt.Sprintf("token %v", gh.Token)},
-			"Accept":        {"application/vnd.github.v3+json"},
-		},
-	}
-	resp, err := http.DefaultClient.Do(req)
-
-	if err != nil {
-		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
-	}
-
-	if ok, found := GH_STATUSES[resp.StatusCode]; !ok || !found {
-		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
-	}
-
-	repos := []ghRepo{}
-	var byteArray []byte
-
-	byteArray, err = io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
-	}
-
-	err = json.Unmarshal(byteArray, &repos)
-	if err != nil {
-		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
-	}
-
-	return convertGitHubRepos(repos, gh.Prototype), nil
+	return convertGitHubRepos(allRepos, gh.Prototype), nil
 }
 
 func (gh *GitHub) CreateRepo(name string) (*Repo, error) {
