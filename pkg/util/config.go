@@ -37,7 +37,7 @@ func ConfigFileName() string {
 func LoadConfig() (*Config, error) {
 	root, err := findRoot()
 	if err != nil {
-		return nil, fmt.Errorf("cannot find root, with error: '%v'", err)
+		return nil, fmt.Errorf("cannot find root: %w", err)
 	}
 
 	config, err := LoadConfigFrom(root, config)

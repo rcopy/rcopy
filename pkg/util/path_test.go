@@ -1,6 +1,7 @@
 package util
 
 import (
+	"errors"
 	"os"
 	"testing"
 )
@@ -32,5 +33,15 @@ func TestFindRoot(t *testing.T) {
 
 	if !hasLicense {
 		t.Fatal("root must heave LICENSE file")
+	}
+}
+
+func TestMissingRootMakesLocalFilesOptional(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if _, err := LoadConfig(); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected missing config, got %v", err)
+	}
+	if _, err := LoadSecrets(); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected missing secrets, got %v", err)
 	}
 }

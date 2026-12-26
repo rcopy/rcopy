@@ -21,7 +21,7 @@ func SecretFileName() string {
 func LoadSecrets() (*Secrets, error) {
 	root, err := findRoot()
 	if err != nil {
-		return nil, fmt.Errorf("cannot find root, with error: '%v'", err)
+		return nil, fmt.Errorf("cannot find root: %w", err)
 	}
 
 	secrets, err := LoadSecretsFrom(root, secret)

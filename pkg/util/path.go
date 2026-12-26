@@ -1,7 +1,6 @@
 package util
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,7 +25,7 @@ func findRoot() (string, error) {
 		dir = filepath.Dir(dir)
 
 		if dir == "/" {
-			return "", errors.New("root not found")
+			return "", fmt.Errorf("rcopy root: %w", os.ErrNotExist)
 		}
 	}
 
@@ -44,14 +43,14 @@ func isRoot(path string) (bool, error) {
 		return false, fmt.Errorf("cannot read dir: '%v', with error: '%v'", file, err)
 	}
 
-	var hasJunk bool = false
+	var hasRootMarker bool = false
 	var hasPkg bool = false
 	var hasCmd bool = false
 
 	for _, info := range infos {
 		switch info.Name() {
-		case "junk":
-			hasJunk = true
+		case "junk", ".config_template":
+			hasRootMarker = true
 		case "pkg":
 			hasPkg = true
 		case "cmd":
@@ -59,5 +58,5 @@ func isRoot(path string) (bool, error) {
 		}
 	}
 
-	return hasJunk && hasPkg && hasCmd, nil
+	return hasRootMarker && hasPkg && hasCmd, nil
 }
