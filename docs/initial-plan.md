@@ -42,9 +42,9 @@ rcopy auth login --provider <github|gitlab|bitbucket>
   work. It does not replace credential setup; missing credentials should direct the user to the
   matching `keychain set --provider ...` command.
 
-For the first iteration, GitHub and GitLab use an API token; Bitbucket uses a username and app
-password. Keep the provider-specific credential fields behind these commands so their storage
-details do not become part of the sync configuration.
+For the first iteration, GitHub and GitLab use an API token; Bitbucket uses an Atlassian account
+email and API token. Keep the provider-specific credential fields behind these commands so their
+storage details do not become part of the sync configuration.
 
 ## Repository commands
 
