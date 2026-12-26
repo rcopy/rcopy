@@ -28,7 +28,14 @@ func main() {
 		}
 		return
 	}
-	if os.Args[1] == "list" || os.Args[1] == "plan" || os.Args[1] == "sync" || os.Args[1] == "auth" {
+	if os.Args[1] == "auth" {
+		if err := runAuth(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if os.Args[1] == "list" || os.Args[1] == "plan" || os.Args[1] == "sync" {
 		fmt.Printf("%s is not implemented yet\n", os.Args[1])
 		return
 	}
@@ -326,8 +333,7 @@ Commands:
   list                                      List configured repositories
   plan                                      Show planned repository changes
   sync [--yes]                              Synchronize configured repositories
-  auth login --provider <github|gitlab|bitbucket>
-                                            Check provider credentials
+  auth login --provider <github>            Check GitHub credentials
   keychain <set|status|remove> --provider <github|gitlab|bitbucket>
                                             Manage provider credentials
   info                                      Show repository information (legacy)
