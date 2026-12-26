@@ -4,7 +4,7 @@ You can choose main hosting for each repository.
 When you run the tool repository from main hosting duplicated to another
 
 ### local start
-1. Create `.secret` file in root of project (see `.secret_template`)
+1. Create a `.secret` file in the project root.
 2. Set the required credentials for each provider (GitHub/GitLab API token; Bitbucket username
    and API token)
 3. If you don't want to use any hosting - remove it from config
