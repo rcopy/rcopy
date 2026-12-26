@@ -49,13 +49,15 @@ storage details do not become part of the sync configuration.
 ## Repository commands
 
 ```text
-rcopy list [--provider <github|gitlab|bitbucket>]
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>]
 rcopy plan
 rcopy sync [--yes]
 ```
 
 - `list` shows repositories from configured providers. With `--provider`, it shows repositories
   from only that provider; without it, it shows repositories from all configured providers.
+  Output defaults to aligned text columns; `--format json` emits an array of shared objects with
+  `provider`, `name`, and `clone_url` fields.
 - `plan` shows each configured repository's source, destinations, and planned changes. It uses the
   source and destination providers in the repository configuration, so it has no `--provider` flag.
 - `sync` performs the configured plan and reports progress and errors. Interactive use shows the

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -28,17 +30,16 @@ func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 		}}
 	}
 
-	output, err := captureOutput(t, func() error {
-		return listRepositories("github", config, secrets, createProvider)
-	})
+	var output bytes.Buffer
+	err := listRepositories("github", "text", config, secrets, createProvider, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(created, ",") != "github:http" {
 		t.Fatalf("created providers = %v", created)
 	}
-	if want := "[from=github] alpha\thttps://github.com/me/alpha.git\n[from=github] zulu\thttps://github.com/me/zulu.git\n"; output != want {
-		t.Fatalf("list output = %q, want %q", output, want)
+	if want := "PROVIDER  REPOSITORY  CLONE URL\ngithub    alpha       https://github.com/me/alpha.git\ngithub    zulu        https://github.com/me/zulu.git\n"; output.String() != want {
+		t.Fatalf("list output = %q, want %q", output.String(), want)
 	}
 }
 
@@ -50,31 +51,29 @@ func TestListRepositoriesListsAllConfiguredProviders(t *testing.T) {
 	var created []string
 	createProvider := func(name, prototype string, _ *util.Secrets) clients.RepositoryProvider {
 		created = append(created, name+":"+prototype)
-		return listTestProvider{repos: []clients.Repo{{Name: name}}}
+		return listTestProvider{repos: []clients.Repo{{Name: name, CloneURL: "url-" + name}}}
 	}
 
-	output, err := captureOutput(t, func() error {
-		return listRepositories("", config, &util.Secrets{}, createProvider)
-	})
+	var output bytes.Buffer
+	err := listRepositories("", "text", config, &util.Secrets{}, createProvider, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(created, ",") != "github:ssh,gitlab:http" {
 		t.Fatalf("created providers = %v", created)
 	}
-	if want := "[from=github] github\t\n[from=gitlab] gitlab\t\n"; output != want {
-		t.Fatalf("list output = %q, want %q", output, want)
+	if want := "PROVIDER  REPOSITORY  CLONE URL\ngithub    github      url-github\ngitlab    gitlab      url-gitlab\n"; output.String() != want {
+		t.Fatalf("list output = %q, want %q", output.String(), want)
 	}
 }
 
 func TestListRepositoriesRejectsUnconfiguredProvider(t *testing.T) {
 	config := &util.Config{RepositoryProviders: map[string]util.ConfigRepo{"gitlab": {}}}
-	_, err := captureOutput(t, func() error {
-		return listRepositories("github", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
-			t.Fatal("created a provider that is not configured")
-			return nil
-		})
-	})
+	var output bytes.Buffer
+	err := listRepositories("github", "text", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
+		t.Fatal("created a provider that is not configured")
+		return nil
+	}, &output)
 	if err == nil || !strings.Contains(err.Error(), `provider "github" is not configured`) {
 		t.Fatalf("listRepositories error = %v", err)
 	}
@@ -82,19 +81,50 @@ func TestListRepositoriesRejectsUnconfiguredProvider(t *testing.T) {
 
 func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	config := &util.Config{RepositoryProviders: map[string]util.ConfigRepo{"github": {}}}
-	_, err := captureOutput(t, func() error {
-		return listRepositories("github", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
-			return listTestProvider{err: errors.New("request failed")}
-		})
-	})
+	var output bytes.Buffer
+	err := listRepositories("github", "text", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
+		return listTestProvider{err: errors.New("request failed")}
+	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
 		t.Fatalf("listRepositories error = %v", err)
+	}
+}
+
+func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
+	config := &util.Config{RepositoryProviders: map[string]util.ConfigRepo{
+		"github": {Prototype: "http"},
+		"gitlab": {Prototype: "ssh"},
+	}}
+	createProvider := func(name, _ string, _ *util.Secrets) clients.RepositoryProvider {
+		return listTestProvider{repos: []clients.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
+	}
+	var output bytes.Buffer
+	if err := listRepositories("", "json", config, &util.Secrets{}, createProvider, &output); err != nil {
+		t.Fatal(err)
+	}
+	var got []listedRepo
+	if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+		t.Fatalf("invalid JSON output %q: %v", output.String(), err)
+	}
+	want := []listedRepo{
+		{Provider: "github", Name: "github-repo", CloneURL: "url-github"},
+		{Provider: "gitlab", Name: "gitlab-repo", CloneURL: "url-gitlab"},
+	}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("JSON repos = %#v, want %#v", got, want)
 	}
 }
 
 func TestRunListRejectsInvalidProvider(t *testing.T) {
 	err := runList([]string{"--provider", "github-enterprise"})
 	if err == nil || !strings.Contains(err.Error(), "--provider must be github, gitlab, or bitbucket") {
+		t.Fatalf("runList error = %v", err)
+	}
+}
+
+func TestRunListRejectsInvalidFormat(t *testing.T) {
+	err := runList([]string{"--format", "yaml"})
+	if err == nil || !strings.Contains(err.Error(), "--format must be text or json") {
 		t.Fatalf("runList error = %v", err)
 	}
 }

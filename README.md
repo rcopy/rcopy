@@ -33,7 +33,8 @@ See [Keychain](docs/keychain.md) for status and remove commands.
 List all available repositories from configured providers with `rcopy list`, or select one provider
 with `rcopy list --provider github` (also supports `gitlab` and `bitbucket`). Provider-specific
 listing works without `.config`; it uses the stored keychain credentials and prints each repository
-name and clone URL. Listing all providers requires `.config`.
+name and clone URL. Listing all providers requires `.config`. Text output is the default; use
+`rcopy list --format json` for JSON objects with `provider`, `name`, and `clone_url` fields.
 
 Use `rcopy sync` to run the configured repository synchronization.
 

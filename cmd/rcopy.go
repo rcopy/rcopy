@@ -1,14 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"slices"
 	"sort"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/rcopy/rcopy/pkg/clients"
 	"github.com/rcopy/rcopy/pkg/strategies"
@@ -59,6 +62,7 @@ func main() {
 func runList(args []string) error {
 	flags := flag.NewFlagSet("list", flag.ContinueOnError)
 	provider := flags.String("provider", "", "github, gitlab, or bitbucket")
+	format := flags.String("format", "text", "text or json")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -67,6 +71,9 @@ func runList(args []string) error {
 	}
 	if *provider != "" && !slices.Contains([]string{"github", "gitlab", "bitbucket"}, *provider) {
 		return fmt.Errorf("--provider must be github, gitlab, or bitbucket")
+	}
+	if *format != "text" && *format != "json" {
+		return fmt.Errorf("--format must be text or json")
 	}
 
 	config, err := util.LoadConfig()
@@ -78,7 +85,7 @@ func runList(args []string) error {
 	if err != nil {
 		return err
 	}
-	return listRepositories(*provider, config, secrets, resolveProvider)
+	return listRepositories(*provider, *format, config, secrets, resolveProvider, os.Stdout)
 }
 
 func listConfig(provider string, config *util.Config, loadErr error) (*util.Config, error) {
@@ -93,8 +100,14 @@ func listConfig(provider string, config *util.Config, loadErr error) (*util.Conf
 	return nil, fmt.Errorf("cannot load config from %q: %w", util.ConfigFileName(), loadErr)
 }
 
-func listRepositories(provider string, config *util.Config, secrets *util.Secrets,
-	createProvider func(string, string, *util.Secrets) clients.RepositoryProvider) error {
+type listedRepo struct {
+	Provider string `json:"provider"`
+	Name     string `json:"name"`
+	CloneURL string `json:"clone_url"`
+}
+
+func listRepositories(provider, format string, config *util.Config, secrets *util.Secrets,
+	createProvider func(string, string, *util.Secrets) clients.RepositoryProvider, output io.Writer) error {
 	providerNames := make([]string, 0, len(config.RepositoryProviders))
 	for name := range config.RepositoryProviders {
 		providerNames = append(providerNames, name)
@@ -107,6 +120,7 @@ func listRepositories(provider string, config *util.Config, secrets *util.Secret
 		providerNames = []string{provider}
 	}
 
+	listed := []listedRepo{}
 	for _, name := range providerNames {
 		cfg := config.RepositoryProviders[name]
 		repos, err := createProvider(name, cfg.Prototype, secrets).GetRepos()
@@ -114,15 +128,37 @@ func listRepositories(provider string, config *util.Config, secrets *util.Secret
 			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
 		}
 		sort.Slice(repos, func(i, j int) bool { return repos[i].Name < repos[j].Name })
-		if len(repos) == 0 {
-			fmt.Printf("[from=%s] no repositories found\n", name)
-			continue
-		}
 		for _, repo := range repos {
-			fmt.Printf("[from=%s] %s\t%s\n", name, repo.Name, repo.CloneURL)
+			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, CloneURL: repo.CloneURL})
 		}
 	}
-	return nil
+	sort.Slice(listed, func(i, j int) bool {
+		if listed[i].Provider == listed[j].Provider {
+			return listed[i].Name < listed[j].Name
+		}
+		return listed[i].Provider < listed[j].Provider
+	})
+	return writeList(output, format, listed)
+}
+
+func writeList(output io.Writer, format string, repos []listedRepo) error {
+	if format == "json" {
+		return json.NewEncoder(output).Encode(repos)
+	}
+	if len(repos) == 0 {
+		_, err := fmt.Fprintln(output, "No repositories found.")
+		return err
+	}
+	w := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
+	if _, err := fmt.Fprintln(w, "PROVIDER\tREPOSITORY\tCLONE URL"); err != nil {
+		return err
+	}
+	for _, repo := range repos {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", repo.Provider, repo.Name, repo.CloneURL); err != nil {
+			return err
+		}
+	}
+	return w.Flush()
 }
 
 func runSync() {
@@ -391,7 +427,7 @@ Usage:
   rcopy <command> [options]
 
 Commands:
-  list [--provider <github|gitlab|bitbucket>]
+  list [--provider <github|gitlab|bitbucket>] [--format <text|json>]
                                             List available repositories from configured providers
   plan                                      Show planned repository changes
   sync [--yes]                              Synchronize configured repositories
