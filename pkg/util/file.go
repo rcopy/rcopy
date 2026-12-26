@@ -2,7 +2,7 @@ package util
 
 import (
 	"fmt"
-	"io/ioutil"
+	"io"
 	"os"
 )
 
@@ -13,7 +13,7 @@ func read(root, filename string) (data []byte, err error) {
 	}
 	defer file.Close()
 
-	value, err := ioutil.ReadAll(file)
+	value, err := io.ReadAll(file)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read from file: '%v', with error: '%v'", filename, err)
 	}

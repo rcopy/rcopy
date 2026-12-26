@@ -2,7 +2,7 @@ package clients
 
 import (
 	"fmt"
-	"io/ioutil"
+	"io"
 	"os/exec"
 )
 
@@ -37,7 +37,7 @@ func (g *Git) call(cmd *exec.Cmd) error {
 		return fmt.Errorf("run '%v' with error: '%v'", cmd, err)
 	}
 
-	data, err := ioutil.ReadAll(stderr)
+	data, err := io.ReadAll(stderr)
 	if err != nil {
 		return fmt.Errorf("cannot read data from stderr for command '%v', with error: '%v'", cmd, err)
 	}

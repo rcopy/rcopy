@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/url"
 )
@@ -80,7 +80,7 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 	repos := []ghRepo{}
 	var byteArray []byte
 
-	byteArray, err = ioutil.ReadAll(resp.Body)
+	byteArray, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
@@ -119,7 +119,7 @@ func (gh *GitHub) CreateRepo(name string) (*Repo, error) {
 			"Authorization": {fmt.Sprintf("token %v", gh.Token)},
 			"Accept":        {"application/vnd.github.v3+json"},
 		},
-		Body: ioutil.NopCloser(bytes.NewReader(body)),
+		Body: io.NopCloser(bytes.NewReader(body)),
 	}
 	resp, err := http.DefaultClient.Do(req)
 
@@ -133,7 +133,7 @@ func (gh *GitHub) CreateRepo(name string) (*Repo, error) {
 	repos := ghRepo{}
 	var byteArray []byte
 
-	byteArray, err = ioutil.ReadAll(resp.Body)
+	byteArray, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}

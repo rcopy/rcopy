@@ -18,7 +18,7 @@ func TestLoadConfigSuccess(t *testing.T) {
 
 	val, err := LoadConfigFrom(dir, name)
 	if err != nil {
-		t.Fatalf(errorMsg)
+		t.Fatal(errorMsg)
 	}
 
 	github := ConfigRepo{
@@ -48,7 +48,7 @@ func TestLoadConfigSuccess(t *testing.T) {
 		!reflect.DeepEqual(val.RepositoryProviders["github"], github) ||
 		!reflect.DeepEqual(val.RepositoryProviders["gitlab"], gitlab) ||
 		!reflect.DeepEqual(val.RepositoryProviders["bitbucket"], bitbucket) {
-		t.Fatalf(errorMsg)
+		t.Fatal(errorMsg)
 	}
 }
 

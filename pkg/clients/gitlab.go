@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/url"
 )
@@ -77,7 +77,7 @@ func (gl *GitLab) GetRepos() ([]Repo, error) {
 	repos := []glRepo{}
 	var byteArray []byte
 
-	byteArray, err = ioutil.ReadAll(resp.Body)
+	byteArray, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
@@ -116,7 +116,7 @@ func (gl *GitLab) CreateRepo(name string) (*Repo, error) {
 			"Content-Type":  {"application/json"},
 			"PRIVATE-TOKEN": {gl.Token},
 		},
-		Body: ioutil.NopCloser(bytes.NewReader(body)),
+		Body: io.NopCloser(bytes.NewReader(body)),
 	}
 	resp, err := http.DefaultClient.Do(req)
 
@@ -131,7 +131,7 @@ func (gl *GitLab) CreateRepo(name string) (*Repo, error) {
 	repo := glRepo{}
 	var byteArray []byte
 
-	byteArray, err = ioutil.ReadAll(resp.Body)
+	byteArray, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}

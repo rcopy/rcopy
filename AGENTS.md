@@ -2,7 +2,7 @@
 
 ## Project
 `rcopy` is a command line tool for synchronizing Git repositories between GitHub, GitLab, and Bitbucket.
-Stack: Go 1.15 module; YAML configuration via `gopkg.in/yaml.v2`.
+Stack: Go 1.27.5 module; YAML configuration via `gopkg.in/yaml.v2`.
 
 ## Commands
 - Setup: `go mod download`

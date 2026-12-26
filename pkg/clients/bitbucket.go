@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/url"
 )
@@ -85,7 +85,7 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	repo := bbRepo{}
 	var byteArray []byte
 
-	byteArray, err = ioutil.ReadAll(resp.Body)
+	byteArray, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
@@ -119,7 +119,7 @@ func (bb *BitBucket) CreateRepo(name string) (*Repo, error) {
 		Header: map[string][]string{
 			"Content-Type": {"application/json"},
 		},
-		Body: ioutil.NopCloser(bytes.NewReader(body)),
+		Body: io.NopCloser(bytes.NewReader(body)),
 	}
 
 	req.SetBasicAuth(bb.User, bb.Token)
@@ -137,7 +137,7 @@ func (bb *BitBucket) CreateRepo(name string) (*Repo, error) {
 	repo := value{}
 	var byteArray []byte
 
-	byteArray, err = ioutil.ReadAll(resp.Body)
+	byteArray, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
 	}
