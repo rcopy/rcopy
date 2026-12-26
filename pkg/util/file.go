@@ -9,7 +9,7 @@ import (
 func read(root, filename string) (data []byte, err error) {
 	file, err := os.Open(root + "/" + filename)
 	if err != nil {
-		return nil, fmt.Errorf("cannot open file: '%v' with error: '%v'", filename, err)
+		return nil, fmt.Errorf("cannot open file: '%v' with error: %w", filename, err)
 	}
 	defer file.Close()
 

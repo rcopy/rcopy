@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
+	"os"
+	"path"
+
 	"github.com/rcopy/rcopy/pkg/clients"
 	"github.com/rcopy/rcopy/pkg/strategies"
 	"github.com/rcopy/rcopy/pkg/util"
-	"os"
-	"path"
 )
 
 func main() {
@@ -18,17 +21,44 @@ func main() {
 		return
 	}
 
-	secrets, err := util.LoadSecrets()
-
-	if err != nil {
-		fmt.Printf("Cannot load secrets from: '%v'\n", util.SecretFileName())
-		os.Exit(1)
+	flags := flag.NewFlagSet("rcopy", flag.ExitOnError)
+	command := flags.String("command", "", "info or sync")
+	if err := flags.Parse(os.Args[1:]); err != nil {
+		os.Exit(2)
+	}
+	if *command == "" {
+		return
+	}
+	if *command != "info" && *command != "sync" {
+		fmt.Fprintf(os.Stderr, "unknown command %q; use info or sync\n", *command)
+		os.Exit(2)
 	}
 
 	config, err := util.LoadConfig()
 	if err != nil {
 		fmt.Printf("Cannot load config from: '%v'\n", util.ConfigFileName())
 		os.Exit(1)
+	}
+	secrets, err := loadCredentials(config)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	providers := map[string]clients.RepositoryProvider{}
+	for provider, cfg := range config.RepositoryProviders {
+		providers[provider] = resolveProvider(provider, cfg.Prototype, secrets)
+	}
+	if *command == "info" {
+		for provider, cfg := range config.RepositoryProviders {
+			repos, err := extractRepos(providers[provider], cfg)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "[from=%v] cannot get repos: %v\n", provider, err)
+				os.Exit(1)
+			}
+			fmt.Printf("[from=%v] repos: %v\n", provider, repos)
+		}
+		return
 	}
 
 	store := config.Storage.Path
@@ -47,10 +77,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	providers := map[string]clients.RepositoryProvider{}
 	inits := map[string]strategies.Init{}
-	for provider, cfg := range config.RepositoryProviders {
-		providers[provider] = resolveProvider(provider, cfg.Prototype, secrets)
+	for provider := range config.RepositoryProviders {
 		init, err := strategies.InitFactoryInstance.Create(config.Init.Name, providers[provider])
 		if err != nil {
 			fmt.Printf("cannot create init factory with name: '%v', "+
@@ -72,6 +100,42 @@ func main() {
 			inits,
 		)
 	}
+}
+
+func loadCredentials(config *util.Config) (*util.Secrets, error) {
+	secrets := util.Secrets{}
+	fileSecrets, err := util.LoadSecrets()
+	if err == nil {
+		secrets = *fileSecrets
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	for provider := range config.RepositoryProviders {
+		fields, ok := providerFields[provider]
+		if !ok {
+			continue
+		}
+		secret := secrets[provider]
+		for _, field := range fields {
+			value, err := getCredential(provider, field)
+			if err != nil {
+				return nil, err
+			}
+			if value == "" {
+				continue
+			}
+			switch field {
+			case "token":
+				secret.Token = value
+			case "username":
+				secret.User = value
+			case "app-password":
+				secret.Token = value
+			}
+		}
+		secrets[provider] = secret
+	}
+	return &secrets, nil
 }
 
 func resolveProvider(provider, prototype string, secrets *util.Secrets) clients.RepositoryProvider {
