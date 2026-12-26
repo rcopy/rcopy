@@ -47,7 +47,6 @@ func isRoot(path string) (bool, error) {
 	var hasJunk bool = false
 	var hasPkg bool = false
 	var hasCmd bool = false
-	var hasSecret bool = false
 
 	for _, info := range infos {
 		switch info.Name() {
@@ -57,11 +56,8 @@ func isRoot(path string) (bool, error) {
 			hasPkg = true
 		case "cmd":
 			hasCmd = true
-		case ".secret":
-			hasSecret = true
-
 		}
 	}
 
-	return hasJunk && hasPkg && hasCmd && hasSecret, nil
+	return hasJunk && hasPkg && hasCmd, nil
 }
