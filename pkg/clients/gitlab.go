@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 )
 
 type GitLab struct {
@@ -50,44 +51,54 @@ var _ RepositoryProvider = &gitLabInstance
 var _ RepositoryProviderFactory = &GitLabFactoryInstance
 
 func (gl *GitLab) GetRepos() ([]Repo, error) {
-	url := &url.URL{
-		Scheme: gl.urlBase.Scheme,
-		Host:   gl.urlBase.Host,
-		Path:   fmt.Sprintf("/api/v4/users/%v/projects", gl.User),
+	const perPage = 100
+	allRepos := []glRepo{}
+	for page := 1; ; page++ {
+		url := &url.URL{
+			Scheme:   gl.urlBase.Scheme,
+			Host:     gl.urlBase.Host,
+			Path:     fmt.Sprintf("/api/v4/users/%v/projects", gl.User),
+			RawQuery: fmt.Sprintf("per_page=%d&page=%d", perPage, page),
+		}
+
+		fmt.Printf("repos url: '%v'\n", url.String())
+		req := &http.Request{
+			Method: "GET",
+			URL:    url,
+			Header: map[string][]string{},
+		}
+		req.Header.Set("PRIVATE-TOKEN", gl.Token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
+		}
+		if ok, found := GL_STATUSES[resp.StatusCode]; !ok || !found {
+			_ = resp.Body.Close()
+			return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
+		}
+
+		byteArray, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
+		}
+		pageRepos := []glRepo{}
+		if err := json.Unmarshal(byteArray, &pageRepos); err != nil {
+			return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+		}
+		allRepos = append(allRepos, pageRepos...)
+		if nextPage := resp.Header.Get("X-Next-Page"); nextPage != "" {
+			if parsedPage, err := strconv.Atoi(nextPage); err == nil && parsedPage > page {
+				page = parsedPage - 1
+			}
+			continue
+		}
+		if len(pageRepos) < perPage {
+			break
+		}
 	}
 
-	fmt.Printf("repos url: '%v'\n", url.String())
-	req := &http.Request{
-		Method: "GET",
-		URL:    url,
-		Header: map[string][]string{
-			"PRIVATE-TOKEN": {gl.Token},
-		},
-	}
-	resp, err := http.DefaultClient.Do(req)
-
-	if err != nil {
-		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
-	}
-
-	if ok, found := GL_STATUSES[resp.StatusCode]; !ok || !found {
-		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
-	}
-
-	repos := []glRepo{}
-	var byteArray []byte
-
-	byteArray, err = io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
-	}
-
-	err = json.Unmarshal(byteArray, &repos)
-	if err != nil {
-		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
-	}
-
-	return convertGitLabRepos(repos, gl.Prototype), nil
+	return convertGitLabRepos(allRepos, gl.Prototype), nil
 }
 
 func (gl *GitLab) CreateRepo(name string) (*Repo, error) {
