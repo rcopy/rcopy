@@ -46,6 +46,22 @@ For the first iteration, GitHub and GitLab use an API token; Bitbucket uses a us
 password. Keep the provider-specific credential fields behind these commands so their storage
 details do not become part of the sync configuration.
 
+## Repository commands
+
+```text
+rcopy list [--provider <github|gitlab|bitbucket>]
+rcopy plan
+rcopy sync [--yes]
+```
+
+- `list` shows repositories from configured providers. With `--provider`, it shows repositories
+  from only that provider; without it, it shows repositories from all configured providers.
+- `plan` shows each configured repository's source, destinations, and planned changes. It uses the
+  source and destination providers in the repository configuration, so it has no `--provider` flag.
+- `sync` performs the configured plan and reports progress and errors. Interactive use shows the
+  plan before making changes; `--yes` lets scripts proceed without a confirmation prompt. Like
+  `plan`, it uses the providers in the repository configuration and has no `--provider` flag.
+
 ## Configuration and repository selection
 
 Configure each repository explicitly with one source provider and a list of destination providers. Do not infer that every configured provider is a destination.
