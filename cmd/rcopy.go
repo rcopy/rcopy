@@ -141,8 +141,6 @@ func loadCredentials(config *util.Config) (*util.Secrets, error) {
 				secret.Token = value
 			case "email":
 				secret.User = value
-			case "api-token":
-				secret.Token = value
 			}
 		}
 		secrets[provider] = secret

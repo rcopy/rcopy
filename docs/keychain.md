@@ -11,5 +11,5 @@ rcopy keychain remove --provider <github|gitlab|bitbucket>
 ```
 
 GitHub and GitLab each store one API token. Bitbucket stores your Atlassian account email and an
-API token. `status` shows whether each required field is set without displaying its value. `remove`
-affects only the selected provider.
+API token, both under the `email` and `token` fields. `status` shows whether each required field is
+set without displaying its value. `remove` affects only the selected provider.

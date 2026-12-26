@@ -101,7 +101,7 @@ func TestKeychainHelpListsCredentials(t *testing.T) {
 		if err != nil {
 			t.Fatalf("runKeychain(%v) error = %v", args, err)
 		}
-		for _, want := range []string{"github     token", "gitlab     token", "bitbucket  email, api-token"} {
+		for _, want := range []string{"github     token", "gitlab     token", "bitbucket  email, token"} {
 			if !strings.Contains(output, want) {
 				t.Errorf("runKeychain(%v) help missing %q: %q", args, want, output)
 			}

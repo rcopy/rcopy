@@ -23,7 +23,7 @@ var (
 var providerFields = map[string][]string{
 	"github":    {"token"},
 	"gitlab":    {"token"},
-	"bitbucket": {"email", "api-token"},
+	"bitbucket": {"email", "token"},
 }
 
 func runKeychain(args []string) error {
@@ -98,7 +98,7 @@ const keychainUsage = `Usage: rcopy keychain <set|status|remove> --provider <git
 Credentials required by set:
   github     token
   gitlab     token
-  bitbucket  email, api-token
+  bitbucket  email, token
 
 Actions:
   set        Prompt for and save the provider credentials
