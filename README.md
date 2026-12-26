@@ -1,43 +1,83 @@
-## rcopy
-rcopy is a command line tool for synchronizing git repositories in different hostings.
-You can choose main hosting for each repository.
-When you run the tool repository from main hosting duplicated to another
+# rcopy
 
-### local start
-1. Create a `.secret` file in the project root.
-2. Set the required credentials for each provider (GitHub/GitLab API token; Bitbucket username
-   and API token)
-3. If you don't want to use any hosting - remove it from config
+## Contents
 
-### tokens
-How to get token from each repository?   
-**TODO** to describe it
+- [Overview](#overview)
+- [Setup](#setup)
+- [Commands](#commands)
+  - [`list`](#list)
+  - [`plan`](#plan)
+  - [`sync`](#sync)
+  - [`auth`](#auth)
+  - [`keychain`](#keychain)
+- [Installation](#installation)
 
-### status
-Now project is in development.
+## Overview
 
-* [x] list repositories and clone URLs from supported providers
-* [ ] get repo from every hosting 
-* [ ] synchronizing repos from hosting to another
+`rcopy` is a command line tool for synchronizing Git repositories across GitHub, GitLab, and
+Bitbucket. Its configuration identifies the repositories hosted by each provider. During sync,
+repositories listed under each provider are copied to the other configured providers.
 
-### supported hosting
-* Github
-* Gitlab
-* Bitbucket
+## Setup
 
-### CLI
+1. Save credentials for each provider in the OS keychain with
+   `rcopy keychain set --provider <github|gitlab|bitbucket>`.
+2. Create `.config` from `.config_template` and set the providers, repositories, clone protocol,
+   storage path, and initialization strategy.
 
-Credentials can be stored in the OS keychain with `rcopy keychain set --provider <github|gitlab|bitbucket>`.
-See [Keychain](docs/keychain.md) for status and remove commands.
+The CLI uses keychain credentials when available. An existing `.secret` file is supported as a
+fallback. See [Keychain](docs/keychain.md) for credential commands and provider requirements.
 
-List all available repositories from configured providers with `rcopy list`, or select one provider
-with `rcopy list --provider github` (also supports `gitlab` and `bitbucket`). Provider-specific
-listing works without `.config`; it uses the stored keychain credentials and prints each repository
-name and clone URL. Listing all providers requires `.config`. Text output is the default; use
-`rcopy list --format json` for JSON objects with `provider`, `name`, and `clone_url` fields.
+## Commands
 
-Use `rcopy sync` to run the configured repository synchronization.
+Run `rcopy --help` to print the command summary.
 
-### Installation
+### `list`
+
+```text
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>]
+```
+
+Lists repository names and clone URLs from configured providers. `--provider` limits the output
+to one provider. Listing one provider can work without `.config`; listing all providers requires
+it. Output is a table by default. JSON output contains `provider`, `name`, and `clone_url` fields.
+
+### `plan`
+
+```text
+rcopy plan
+```
+
+This command is a placeholder and is not implemented yet.
+
+### `sync`
+
+```text
+rcopy sync
+```
+
+Runs synchronization using `.config`: it clones each configured repository from its provider,
+creates the repository on the other configured providers, and pushes the repository there. The
+configured storage path is cleared and recreated during a run.
+
+### `auth`
+
+```text
+rcopy auth login --provider <github|gitlab|bitbucket>
+```
+
+Checks the selected provider credentials stored in the OS keychain by making an API request.
+
+### `keychain`
+
+```text
+rcopy keychain <set|status|remove> --provider <github|gitlab|bitbucket>
+```
+
+`set` saves credentials, `status` reports which fields are set, and `remove` deletes credentials
+for the selected provider. `set` prompts without echo when run in a terminal. See [Keychain](docs/keychain.md)
+for the fields each provider needs.
+
+## Installation
 
 Run `make install` to install the CLI at `~/.local/bin/rcopy`.
