@@ -43,7 +43,7 @@ var checkGitLabToken = func(token string) error {
 }
 
 var checkBitbucketToken = func(username, token string) error {
-	req, err := http.NewRequest(http.MethodGet, "https://api.bitbucket.org/2.0/repositories/"+username+"?role=owner", nil)
+	req, err := http.NewRequest(http.MethodGet, "https://api.bitbucket.org/2.0/repositories/"+username, nil)
 	if err != nil {
 		return err
 	}

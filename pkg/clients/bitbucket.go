@@ -61,7 +61,7 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 		Scheme:   bb.urlBase.Scheme,
 		Host:     bb.urlBase.Host,
 		Path:     fmt.Sprintf("/2.0/repositories/%s", bb.User),
-		RawQuery: "role=owner&pagelen=100",
+		RawQuery: "pagelen=100",
 	}
 	allRepos := []value{}
 	for requestURL != nil {
