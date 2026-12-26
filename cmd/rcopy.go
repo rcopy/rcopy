@@ -70,14 +70,27 @@ func runList(args []string) error {
 	}
 
 	config, err := util.LoadConfig()
+	config, err = listConfig(*provider, config, err)
 	if err != nil {
-		return fmt.Errorf("cannot load config from %q: %w", util.ConfigFileName(), err)
+		return err
 	}
 	secrets, err := loadCredentials(config)
 	if err != nil {
 		return err
 	}
 	return listRepositories(*provider, config, secrets, resolveProvider)
+}
+
+func listConfig(provider string, config *util.Config, loadErr error) (*util.Config, error) {
+	if loadErr == nil {
+		return config, nil
+	}
+	if provider != "" && errors.Is(loadErr, os.ErrNotExist) {
+		return &util.Config{RepositoryProviders: map[string]util.ConfigRepo{
+			provider: {Prototype: "http"},
+		}}, nil
+	}
+	return nil, fmt.Errorf("cannot load config from %q: %w", util.ConfigFileName(), loadErr)
 }
 
 func listRepositories(provider string, config *util.Config, secrets *util.Secrets,

@@ -31,8 +31,9 @@ Credentials can be stored in the OS keychain with `rcopy keychain set --provider
 See [Keychain](docs/keychain.md) for status and remove commands.
 
 List all available repositories from configured providers with `rcopy list`, or select one provider
-with `rcopy list --provider github` (also supports `gitlab` and `bitbucket`). The list includes each
-repository name and clone URL.
+with `rcopy list --provider github` (also supports `gitlab` and `bitbucket`). Provider-specific
+listing works without `.config`; it uses the stored keychain credentials and prints each repository
+name and clone URL. Listing all providers requires `.config`.
 
 Use `rcopy sync` to run the configured repository synchronization.
 

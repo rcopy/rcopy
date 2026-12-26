@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -95,6 +96,23 @@ func TestRunListRejectsInvalidProvider(t *testing.T) {
 	err := runList([]string{"--provider", "github-enterprise"})
 	if err == nil || !strings.Contains(err.Error(), "--provider must be github, gitlab, or bitbucket") {
 		t.Fatalf("runList error = %v", err)
+	}
+}
+
+func TestListConfigUsesProviderDefaultsWhenConfigIsMissing(t *testing.T) {
+	config, err := listConfig("github", nil, os.ErrNotExist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg, ok := config.RepositoryProviders["github"]; !ok || cfg.Prototype != "http" {
+		t.Fatalf("list config providers = %#v", config.RepositoryProviders)
+	}
+}
+
+func TestListConfigRequiresConfigWhenListingAllProviders(t *testing.T) {
+	_, err := listConfig("", nil, os.ErrNotExist)
+	if err == nil || !strings.Contains(err.Error(), ".config") {
+		t.Fatalf("listConfig error = %v", err)
 	}
 }
 
