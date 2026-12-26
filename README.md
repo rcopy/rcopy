@@ -26,6 +26,9 @@ Now project is in development.
 
 ### CLI
 
+Credentials can be stored in the OS keychain with `rcopy keychain set --provider <github|gitlab|bitbucket>`.
+See [Keychain](docs/keychain.md) for status and remove commands.
+
 Now and then all instruction guess current workinging directory is root of project
 Any calling of CLI has format `./cmd/run.sh --command <command> [anoter argms]`
 `Command` parameter set action for rcopy. Below you can see list of supported commands 
