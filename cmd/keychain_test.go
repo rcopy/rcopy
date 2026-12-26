@@ -95,6 +95,20 @@ func TestKeychainCommands(t *testing.T) {
 	}
 }
 
+func TestKeychainHelpListsCredentials(t *testing.T) {
+	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}} {
+		output, err := captureOutput(t, func() error { return runKeychain(args) })
+		if err != nil {
+			t.Fatalf("runKeychain(%v) error = %v", args, err)
+		}
+		for _, want := range []string{"github     token", "gitlab     token", "bitbucket  username, app-password"} {
+			if !strings.Contains(output, want) {
+				t.Errorf("runKeychain(%v) help missing %q: %q", args, want, output)
+			}
+		}
+	}
+}
+
 func TestKeychainRejectsInvalidProviderBeforeStoreAccess(t *testing.T) {
 	originalGet := keychainGet
 	keychainGet = func(string, string) (string, error) {

@@ -28,9 +28,14 @@ var providerFields = map[string][]string{
 
 func runKeychain(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: rcopy keychain <set|status|remove> --provider <github|gitlab|bitbucket>")
+		fmt.Print(keychainUsage)
+		return nil
 	}
 	action := args[0]
+	if action == "help" || action == "--help" || action == "-h" {
+		fmt.Print(keychainUsage)
+		return nil
+	}
 	if action != "set" && action != "status" && action != "remove" {
 		return fmt.Errorf("unknown keychain action %q; use set, status, or remove", action)
 	}
@@ -87,6 +92,19 @@ func runKeychain(args []string) error {
 	}
 	return nil
 }
+
+const keychainUsage = `Usage: rcopy keychain <set|status|remove> --provider <github|gitlab|bitbucket>
+
+Credentials required by set:
+  github     token
+  gitlab     token
+  bitbucket  username, app-password
+
+Actions:
+  set        Prompt for and save the provider credentials
+  status     Show whether each credential is set
+  remove     Remove the provider credentials
+`
 
 func keychainKey(provider, field string) string { return provider + "." + field }
 
