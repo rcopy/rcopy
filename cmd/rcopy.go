@@ -333,7 +333,7 @@ Commands:
   list                                      List configured repositories
   plan                                      Show planned repository changes
   sync [--yes]                              Synchronize configured repositories
-  auth login --provider <github>            Check GitHub credentials
+  auth login --provider <github|gitlab>     Check provider credentials
   keychain <set|status|remove> --provider <github|gitlab|bitbucket>
                                             Manage provider credentials
   info                                      Show repository information (legacy)

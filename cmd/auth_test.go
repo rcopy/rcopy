@@ -47,3 +47,29 @@ func TestAuthLoginReportsRejectedGitHubToken(t *testing.T) {
 		t.Fatalf("runAuth error = %v", err)
 	}
 }
+
+func TestAuthLoginChecksStoredGitLabToken(t *testing.T) {
+	originalGet, originalCheck := keychainGet, checkGitLabToken
+	t.Cleanup(func() {
+		keychainGet = originalGet
+		checkGitLabToken = originalCheck
+	})
+	keychainGet = func(service, key string) (string, error) {
+		if service != keychainService || key != "gitlab.token" {
+			t.Fatalf("keychain lookup = %q/%q", service, key)
+		}
+		return "test-token", nil
+	}
+	checkGitLabToken = func(token string) error {
+		if token != "test-token" {
+			t.Fatalf("checked token = %q", token)
+		}
+		return nil
+	}
+	output, err := captureOutput(t, func() error {
+		return runAuth([]string{"login", "--provider", "gitlab"})
+	})
+	if err != nil || !strings.Contains(output, "GitLab authentication successful") {
+		t.Fatalf("runAuth error=%v output=%q", err, output)
+	}
+}

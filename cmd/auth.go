@@ -25,32 +25,59 @@ var checkGitHubToken = func(token string) error {
 	return nil
 }
 
+var checkGitLabToken = func(token string) error {
+	req, err := http.NewRequest(http.MethodGet, "https://gitlab.com/api/v4/user", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("PRIVATE-TOKEN", token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("request to GitLab failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("GitLab rejected the token (HTTP %d)", resp.StatusCode)
+	}
+	return nil
+}
+
 func runAuth(args []string) error {
 	if len(args) == 0 || args[0] != "login" {
-		return fmt.Errorf("usage: rcopy auth login --provider <github>")
+		return fmt.Errorf("usage: rcopy auth login --provider <github|gitlab>")
 	}
 	flags := flag.NewFlagSet("auth login", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	provider := flags.String("provider", "", "github")
+	provider := flags.String("provider", "", "github or gitlab")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", flags.Args())
 	}
-	if *provider != "github" {
-		return fmt.Errorf("auth login currently supports only --provider github")
+	if *provider != "github" && *provider != "gitlab" {
+		return fmt.Errorf("auth login supports --provider github or gitlab")
 	}
-	token, err := getCredential("github", "token")
+	providerName := "GitHub"
+	if *provider == "gitlab" {
+		providerName = "GitLab"
+	}
+	token, err := getCredential(*provider, "token")
 	if err != nil {
 		return err
 	}
 	if token == "" {
-		return fmt.Errorf("GitHub token is not set; run rcopy keychain set --provider github")
+		return fmt.Errorf("%s token is not set; run rcopy keychain set --provider %s", providerName, *provider)
 	}
-	if err := checkGitHubToken(token); err != nil {
-		return fmt.Errorf("GitHub authentication failed: %w", err)
+	var check func(string) error
+	if *provider == "github" {
+		check = checkGitHubToken
+	} else {
+		check = checkGitLabToken
 	}
-	fmt.Println("GitHub authentication successful")
+	if err := check(token); err != nil {
+		return fmt.Errorf("%s authentication failed: %w", providerName, err)
+	}
+	fmt.Printf("%s authentication successful\n", providerName)
 	return nil
 }
