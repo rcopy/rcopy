@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"slices"
+	"sort"
+	"strings"
 
 	"github.com/rcopy/rcopy/pkg/clients"
 	"github.com/rcopy/rcopy/pkg/strategies"
@@ -35,24 +38,81 @@ func main() {
 		}
 		return
 	}
-	if os.Args[1] == "list" || os.Args[1] == "plan" || os.Args[1] == "sync" {
+	if os.Args[1] == "list" {
+		if err := runList(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if os.Args[1] == "plan" {
 		fmt.Printf("%s is not implemented yet\n", os.Args[1])
 		return
 	}
-
-	flags := flag.NewFlagSet("rcopy", flag.ExitOnError)
-	command := flags.String("command", "", "info or sync")
-	if err := flags.Parse(os.Args[1:]); err != nil {
+	if os.Args[1] != "sync" {
+		fmt.Fprintf(os.Stderr, "unknown command %q; use list, plan, sync, auth, or keychain\n", os.Args[1])
 		os.Exit(2)
 	}
-	if *command == "" {
-		return
+	runSync()
+}
+
+func runList(args []string) error {
+	flags := flag.NewFlagSet("list", flag.ContinueOnError)
+	provider := flags.String("provider", "", "github, gitlab, or bitbucket")
+	if err := flags.Parse(args); err != nil {
+		return err
 	}
-	if *command != "info" && *command != "sync" {
-		fmt.Fprintf(os.Stderr, "unknown command %q; use info or sync\n", *command)
-		os.Exit(2)
+	if flags.NArg() != 0 {
+		return fmt.Errorf("unexpected arguments: %s", strings.Join(flags.Args(), " "))
+	}
+	if *provider != "" && !slices.Contains([]string{"github", "gitlab", "bitbucket"}, *provider) {
+		return fmt.Errorf("--provider must be github, gitlab, or bitbucket")
 	}
 
+	config, err := util.LoadConfig()
+	if err != nil {
+		return fmt.Errorf("cannot load config from %q: %w", util.ConfigFileName(), err)
+	}
+	secrets, err := loadCredentials(config)
+	if err != nil {
+		return err
+	}
+	return listRepositories(*provider, config, secrets, resolveProvider)
+}
+
+func listRepositories(provider string, config *util.Config, secrets *util.Secrets,
+	createProvider func(string, string, *util.Secrets) clients.RepositoryProvider) error {
+	providerNames := make([]string, 0, len(config.RepositoryProviders))
+	for name := range config.RepositoryProviders {
+		providerNames = append(providerNames, name)
+	}
+	sort.Strings(providerNames)
+	if provider != "" {
+		if _, ok := config.RepositoryProviders[provider]; !ok {
+			return fmt.Errorf("provider %q is not configured", provider)
+		}
+		providerNames = []string{provider}
+	}
+
+	for _, name := range providerNames {
+		cfg := config.RepositoryProviders[name]
+		repos, err := createProvider(name, cfg.Prototype, secrets).GetRepos()
+		if err != nil {
+			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
+		}
+		sort.Slice(repos, func(i, j int) bool { return repos[i].Name < repos[j].Name })
+		if len(repos) == 0 {
+			fmt.Printf("[from=%s] no repositories found\n", name)
+			continue
+		}
+		for _, repo := range repos {
+			fmt.Printf("[from=%s] %s\t%s\n", name, repo.Name, repo.CloneURL)
+		}
+	}
+	return nil
+}
+
+func runSync() {
 	config, err := util.LoadConfig()
 	if err != nil {
 		fmt.Printf("Cannot load config from: '%v'\n", util.ConfigFileName())
@@ -63,21 +123,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-
 	providers := map[string]clients.RepositoryProvider{}
 	for provider, cfg := range config.RepositoryProviders {
 		providers[provider] = resolveProvider(provider, cfg.Prototype, secrets)
-	}
-	if *command == "info" {
-		for provider, cfg := range config.RepositoryProviders {
-			repos, err := extractRepos(providers[provider], cfg)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "[from=%v] cannot get repos: %v\n", provider, err)
-				os.Exit(1)
-			}
-			fmt.Printf("[from=%v] repos: %v\n", provider, repos)
-		}
-		return
 	}
 
 	store := config.Storage.Path
@@ -330,17 +378,14 @@ Usage:
   rcopy <command> [options]
 
 Commands:
-  list                                      List configured repositories
+  list [--provider <github|gitlab|bitbucket>]
+                                            List available repositories from configured providers
   plan                                      Show planned repository changes
   sync [--yes]                              Synchronize configured repositories
   auth login --provider <github|gitlab|bitbucket>
                                             Check provider credentials
   keychain <set|status|remove> --provider <github|gitlab|bitbucket>
                                             Manage provider credentials
-  info                                      Show repository information (legacy)
-
-Options:
-  --provider <github|gitlab|bitbucket>      Select a provider for info
 
 `
 }

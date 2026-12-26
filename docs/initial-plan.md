@@ -43,7 +43,7 @@ rcopy auth login --provider <github|gitlab|bitbucket>
   user to the matching `keychain set --provider ...` command.
 
 For the first iteration, every provider uses an API token; Bitbucket also uses a username for Git
-remotes and API authentication. Keep the provider-specific credential fields behind these commands so their
+remotes and repository workspace paths. Keep the provider-specific credential fields behind these commands so their
 storage details do not become part of the sync configuration.
 
 ## Repository commands
