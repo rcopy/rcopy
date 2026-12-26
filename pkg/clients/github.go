@@ -61,7 +61,6 @@ func (gh *GitHub) GetRepos() ([]Repo, error) {
 			RawQuery: fmt.Sprintf("visibility=all&per_page=%d&page=%d", perPage, page),
 		}
 
-		fmt.Printf("repos url: '%v'\n", url.String())
 		req := &http.Request{
 			Method: "GET",
 			URL:    url,

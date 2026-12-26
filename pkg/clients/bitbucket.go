@@ -65,7 +65,6 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	}
 	allRepos := []value{}
 	for requestURL != nil {
-		fmt.Printf("repos url: '%v'\n", requestURL.String())
 		req := &http.Request{
 			Method: "GET",
 			URL:    requestURL,
