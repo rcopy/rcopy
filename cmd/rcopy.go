@@ -13,11 +13,23 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 1 {
+		fmt.Print(Help())
+		return
+	}
+	if os.Args[1] == "-h" || os.Args[1] == "--help" {
+		fmt.Print(Help())
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "keychain" {
 		if err := runKeychain(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+		return
+	}
+	if os.Args[1] == "list" || os.Args[1] == "plan" || os.Args[1] == "sync" || os.Args[1] == "auth" {
+		fmt.Printf("%s is not implemented yet\n", os.Args[1])
 		return
 	}
 
@@ -307,22 +319,23 @@ func dupRepos(sourceProvider clients.RepositoryProvider, repos []clients.Repo,
 
 func Help() string {
 	return `
-          rcopy program to synchronize git repositories from some providers
-               (such as github, gitlab, bitbucket) and to do some supportive operations
-          Usage: ./rcopy --command <command> [--provider provider] ...
+rcopy synchronizes Git repositories across GitHub, GitLab, and Bitbucket.
 
-          Options:
-          
-          command - what to do with repository
-          allowed values: (info)
-          info - print info about repository in specific format
+Usage:
+  rcopy <command> [options]
 
-          provider (also p) - provider git repositories.
-          allowed values: (github, gitlab, bitbucket)
+Commands:
+  list                                      List configured repositories
+  plan                                      Show planned repository changes
+  sync [--yes]                              Synchronize configured repositories
+  auth login --provider <github|gitlab|bitbucket>
+                                            Check provider credentials
+  keychain <set|status|remove> --provider <github|gitlab|bitbucket>
+                                            Manage provider credentials
+  info                                      Show repository information (legacy)
 
-          
-          Example of usage:
-               TOKEN=<token> ./rcopy --command=info --provider=github - print info about all repositories 
-                    of github user with tokens <token>
-     `
+Options:
+  --provider <github|gitlab|bitbucket>      Select a provider for info
+
+`
 }
