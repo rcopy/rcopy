@@ -42,3 +42,7 @@ Sample: `./cmd/run.sh --provider all --clone-type` all
 
 #### Get all repository from any choosed hosting
 Sample: `./cmd/run.sh --provider bitbucket --clone-type ssh`
+
+### Installation
+
+Run `make install` to install the CLI at `~/.local/bin/rcopy`.
