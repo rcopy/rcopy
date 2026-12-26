@@ -18,6 +18,34 @@ Proposed workflow:
 
 Interactive sync should show the plan before changing remote repositories. Automation can opt into proceeding with a `--yes` flag.
 
+## CLI commands and subcommands
+
+Use the `catalog-cli` command shape as a model: keep local credential management under `keychain`,
+and use `auth login` for a live check against a provider. Provider names in commands match the
+configuration names: `github`, `gitlab`, and `bitbucket`.
+
+```text
+rcopy keychain set --provider <github|gitlab|bitbucket>
+rcopy keychain status --provider <github|gitlab|bitbucket>
+rcopy keychain remove --provider <github|gitlab|bitbucket>
+rcopy auth login --provider <github|gitlab|bitbucket>
+```
+
+- `--provider` is required for every provider-specific keychain or auth command. It accepts
+  `github`, `gitlab`, or `bitbucket`.
+- `keychain set` securely prompts for and stores the selected provider's credential fields in the
+  OS keychain. It must not put secret values in command arguments or shell history.
+- `keychain status` reports whether the required fields are stored, without displaying their
+  values.
+- `keychain remove` removes only the selected provider's credentials.
+- `auth login` uses the stored credentials to make a provider API request and reports whether they
+  work. It does not replace credential setup; missing credentials should direct the user to the
+  matching `keychain set --provider ...` command.
+
+For the first iteration, GitHub and GitLab use an API token; Bitbucket uses a username and app
+password. Keep the provider-specific credential fields behind these commands so their storage
+details do not become part of the sync configuration.
+
 ## Configuration and repository selection
 
 Configure each repository explicitly with one source provider and a list of destination providers. Do not infer that every configured provider is a destination.
