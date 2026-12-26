@@ -19,6 +19,7 @@ type BitBucket struct {
 }
 
 type bbRepo struct {
+	Next   string  `json:"next"`
 	Values []value `json:"values"`
 }
 
@@ -56,46 +57,55 @@ var _ RepositoryProvider = &bitBucketInstance
 var _ RepositoryProviderFactory = &BitBucketFactoryInstance
 
 func (bb *BitBucket) GetRepos() ([]Repo, error) {
-	url := &url.URL{
+	requestURL := &url.URL{
 		Scheme:   bb.urlBase.Scheme,
 		Host:     bb.urlBase.Host,
 		Path:     fmt.Sprintf("/2.0/repositories/%s", bb.User),
-		RawQuery: "role=owner",
+		RawQuery: "role=owner&pagelen=100",
+	}
+	allRepos := []value{}
+	for requestURL != nil {
+		fmt.Printf("repos url: '%v'\n", requestURL.String())
+		req := &http.Request{
+			Method: "GET",
+			URL:    requestURL,
+			Header: map[string][]string{},
+		}
+		req.Header.Set("Authorization", "Bearer "+bb.Token)
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("execute request: '%v', with error: '%v'", requestURL, err)
+		}
+		if ok, found := BB_STATUSES[resp.StatusCode]; !ok || !found {
+			_ = resp.Body.Close()
+			return nil, fmt.Errorf("request: %v executed with error, status: %v", requestURL, resp.StatusCode)
+		}
+
+		byteArray, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
+		}
+		repo := bbRepo{}
+		if err := json.Unmarshal(byteArray, &repo); err != nil {
+			return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+		}
+		allRepos = append(allRepos, repo.Values...)
+		if repo.Next == "" {
+			break
+		}
+		nextURL, err := url.Parse(repo.Next)
+		if err != nil {
+			return nil, fmt.Errorf("cannot parse next page URL %q: %w", repo.Next, err)
+		}
+		if !nextURL.IsAbs() {
+			nextURL = requestURL.ResolveReference(nextURL)
+		}
+		requestURL = nextURL
 	}
 
-	fmt.Printf("repos url: '%v'\n", url.String())
-	req := &http.Request{
-		Method: "GET",
-		URL:    url,
-		Header: map[string][]string{},
-	}
-
-	req.Header.Set("Authorization", "Bearer "+bb.Token)
-
-	resp, err := http.DefaultClient.Do(req)
-
-	if err != nil {
-		return nil, fmt.Errorf("execute request: '%v', with error: '%v'", url, err)
-	}
-
-	if ok, found := BB_STATUSES[resp.StatusCode]; !ok || !found {
-		return nil, fmt.Errorf("request: %v executed with error, status: %v", url, resp.StatusCode)
-	}
-
-	repo := bbRepo{}
-	var byteArray []byte
-
-	byteArray, err = io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read data from response, with error: '%v'", err)
-	}
-
-	err = json.Unmarshal(byteArray, &repo)
-	if err != nil {
-		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
-	}
-
-	return convertBBRepos(repo.Values, bb.Prototype), nil
+	return convertBBRepos(allRepos, bb.Prototype), nil
 }
 
 func (bb *BitBucket) CreateRepo(name string) (*Repo, error) {
