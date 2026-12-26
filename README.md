@@ -5,8 +5,8 @@ When you run the tool repository from main hosting duplicated to another
 
 ### local start
 1. Create `.secret` file in root of project (see `.secret_template`)
-2. Set the required credentials for each provider (GitHub/GitLab API token; Bitbucket account
-   email and API token)
+2. Set the required credentials for each provider (GitHub/GitLab API token; Bitbucket username
+   and API token)
 3. If you don't want to use any hosting - remove it from config
 
 ### tokens

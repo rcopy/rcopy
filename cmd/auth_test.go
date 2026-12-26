@@ -75,18 +75,18 @@ func TestAuthLoginChecksStoredGitLabToken(t *testing.T) {
 }
 
 func TestAuthLoginChecksStoredBitbucketCredentials(t *testing.T) {
-	originalGet, originalCheck := keychainGet, checkBitbucketCredentials
+	originalGet, originalCheck := keychainGet, checkBitbucketToken
 	t.Cleanup(func() {
 		keychainGet = originalGet
-		checkBitbucketCredentials = originalCheck
+		checkBitbucketToken = originalCheck
 	})
 	keychainGet = func(service, key string) (string, error) {
 		if service != keychainService {
 			t.Fatalf("keychain service = %q", service)
 		}
 		switch key {
-		case "bitbucket.email":
-			return "user@example.com", nil
+		case "bitbucket.username":
+			return "test-workspace", nil
 		case "bitbucket.token":
 			return "test-token", nil
 		default:
@@ -94,9 +94,9 @@ func TestAuthLoginChecksStoredBitbucketCredentials(t *testing.T) {
 			return "", nil
 		}
 	}
-	checkBitbucketCredentials = func(email, token string) error {
-		if email != "user@example.com" || token != "test-token" {
-			t.Fatalf("checked credentials = %q/%q", email, token)
+	checkBitbucketToken = func(username, token string) error {
+		if username != "test-workspace" || token != "test-token" {
+			t.Fatalf("checked credentials = %q/%q", username, token)
 		}
 		return nil
 	}

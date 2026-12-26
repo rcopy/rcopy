@@ -146,7 +146,7 @@ func loadCredentials(config *util.Config) (*util.Secrets, error) {
 			switch field {
 			case "token":
 				secret.Token = value
-			case "email":
+			case "username":
 				secret.User = value
 			}
 		}

@@ -59,7 +59,7 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 	url := &url.URL{
 		Scheme:   bb.urlBase.Scheme,
 		Host:     bb.urlBase.Host,
-		Path:     "/2.0/repositories",
+		Path:     fmt.Sprintf("/2.0/repositories/%s", bb.User),
 		RawQuery: "role=owner",
 	}
 
@@ -70,7 +70,7 @@ func (bb *BitBucket) GetRepos() ([]Repo, error) {
 		Header: map[string][]string{},
 	}
 
-	req.SetBasicAuth(bb.User, bb.Token)
+	req.Header.Set("Authorization", "Bearer "+bb.Token)
 
 	resp, err := http.DefaultClient.Do(req)
 
@@ -122,7 +122,7 @@ func (bb *BitBucket) CreateRepo(name string) (*Repo, error) {
 		Body: io.NopCloser(bytes.NewReader(body)),
 	}
 
-	req.SetBasicAuth(bb.User, bb.Token)
+	req.Header.Set("Authorization", "Bearer "+bb.Token)
 
 	resp, err := http.DefaultClient.Do(req)
 
@@ -164,7 +164,7 @@ func (bb *BitBucket) RemoveRepo(name string) error {
 		Header: map[string][]string{},
 	}
 
-	req.SetBasicAuth(bb.User, bb.Token)
+	req.Header.Set("Authorization", "Bearer "+bb.Token)
 
 	resp, err := http.DefaultClient.Do(req)
 
@@ -229,7 +229,6 @@ func chooseURLByScheme(urls []map[string]string, scheme string) map[string]strin
 
 func (bbf *BitBucketFactory) Create(
 	user, token, prototype string) RepositoryProvider {
-
 	bitBucketInstance.User = user
 	bitBucketInstance.Token = token
 	bitBucketInstance.Prototype = prototype
