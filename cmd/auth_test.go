@@ -73,3 +73,37 @@ func TestAuthLoginChecksStoredGitLabToken(t *testing.T) {
 		t.Fatalf("runAuth error=%v output=%q", err, output)
 	}
 }
+
+func TestAuthLoginChecksStoredBitbucketCredentials(t *testing.T) {
+	originalGet, originalCheck := keychainGet, checkBitbucketCredentials
+	t.Cleanup(func() {
+		keychainGet = originalGet
+		checkBitbucketCredentials = originalCheck
+	})
+	keychainGet = func(service, key string) (string, error) {
+		if service != keychainService {
+			t.Fatalf("keychain service = %q", service)
+		}
+		switch key {
+		case "bitbucket.email":
+			return "user@example.com", nil
+		case "bitbucket.token":
+			return "test-token", nil
+		default:
+			t.Fatalf("unexpected keychain key %q", key)
+			return "", nil
+		}
+	}
+	checkBitbucketCredentials = func(email, token string) error {
+		if email != "user@example.com" || token != "test-token" {
+			t.Fatalf("checked credentials = %q/%q", email, token)
+		}
+		return nil
+	}
+	output, err := captureOutput(t, func() error {
+		return runAuth([]string{"login", "--provider", "bitbucket"})
+	})
+	if err != nil || !strings.Contains(output, "Bitbucket authentication successful") {
+		t.Fatalf("runAuth error=%v output=%q", err, output)
+	}
+}

@@ -38,9 +38,9 @@ rcopy auth login --provider <github|gitlab|bitbucket>
 - `keychain status` reports whether the required fields are stored, without displaying their
   values.
 - `keychain remove` removes only the selected provider's credentials.
-- `auth login --provider github|gitlab` uses the stored provider token to make a provider API
-  request and reports whether it works. It does not replace credential setup; missing credentials
-  should direct the user to the matching `keychain set --provider ...` command.
+- `auth login` uses the stored provider credentials to make a provider API request and reports
+  whether they work. It does not replace credential setup; missing credentials should direct the
+  user to the matching `keychain set --provider ...` command.
 
 For the first iteration, every provider uses an API token; Bitbucket also uses an Atlassian account
 email. Keep the provider-specific credential fields behind these commands so their

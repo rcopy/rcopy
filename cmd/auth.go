@@ -42,25 +42,63 @@ var checkGitLabToken = func(token string) error {
 	return nil
 }
 
+var checkBitbucketCredentials = func(email, token string) error {
+	req, err := http.NewRequest(http.MethodGet, "https://api.bitbucket.org/2.0/user", nil)
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(email, token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("request to Bitbucket failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("Bitbucket rejected the credentials (HTTP %d)", resp.StatusCode)
+	}
+	return nil
+}
+
 func runAuth(args []string) error {
 	if len(args) == 0 || args[0] != "login" {
-		return fmt.Errorf("usage: rcopy auth login --provider <github|gitlab>")
+		return fmt.Errorf("usage: rcopy auth login --provider <github|gitlab|bitbucket>")
 	}
 	flags := flag.NewFlagSet("auth login", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	provider := flags.String("provider", "", "github or gitlab")
+	provider := flags.String("provider", "", "github, gitlab, or bitbucket")
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", flags.Args())
 	}
-	if *provider != "github" && *provider != "gitlab" {
-		return fmt.Errorf("auth login supports --provider github or gitlab")
+	if *provider != "github" && *provider != "gitlab" && *provider != "bitbucket" {
+		return fmt.Errorf("auth login supports --provider github, gitlab, or bitbucket")
 	}
 	providerName := "GitHub"
 	if *provider == "gitlab" {
 		providerName = "GitLab"
+	} else if *provider == "bitbucket" {
+		providerName = "Bitbucket"
+	}
+	if *provider == "bitbucket" {
+		email, err := getCredential(*provider, "email")
+		if err != nil {
+			return err
+		}
+		token, err := getCredential(*provider, "token")
+		if err != nil {
+			return err
+		}
+		if email == "" || token == "" {
+			return fmt.Errorf("Bitbucket email and token are required; run rcopy keychain set --provider bitbucket")
+		}
+		if err := checkBitbucketCredentials(email, token); err != nil {
+			return fmt.Errorf("Bitbucket authentication failed: %w", err)
+		}
+		fmt.Println("Bitbucket authentication successful")
+		return nil
 	}
 	token, err := getCredential(*provider, "token")
 	if err != nil {
