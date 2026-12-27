@@ -10,13 +10,8 @@ The first iteration supports personal accounts only. Organization and group repo
 
 Build the CLI as the primary interface. Keep its commands usable in scripts and CI. A TUI can be added later as a guided interface over the same plan and sync operations.
 
-Proposed workflow:
-
-1. `rcopy list` shows available repositories from configured providers.
-2. `rcopy plan` displays the source, destinations, and changes that would be made.
-3. `rcopy sync` performs the planned copy and reports progress and errors.
-
-Interactive sync should show the plan before changing remote repositories. Automation can opt into proceeding with a `--yes` flag.
+The [workspace workflow](#workspace-workflow) describes the planned commands and
+storage layout. See the [README](../README.md#commands) for current CLI behavior.
 
 ## CLI commands and subcommands
 
@@ -151,30 +146,109 @@ rcopy sync [--yes]
   file includes all configured providers. An empty listing produces `repos: []`.
   Existing files are preserved and cause an error. `--format` controls stdout only.
 - `plan` shows each configured repository's source, destinations, and planned changes. It uses the
-  source and destination providers in the repository configuration, so it has no `--provider` flag.
+  source directory and each repository’s destinations, so it has no `--provider` flag.
 - `sync` performs the configured plan and reports progress and errors. Interactive use shows the
   plan before making changes; `--yes` lets scripts proceed without a confirmation prompt. Like
   `plan`, it uses the providers in the repository configuration and has no `--provider` flag.
 
-## Configuration and repository selection
+## Workspace workflow
 
-Configure each repository explicitly with one source provider and a list of destination providers. Do not infer that every configured provider is a destination.
+This workflow is planned. The current CLI does not implement `workspace init` or
+workspace discovery. The current `sync` command cannot read workspace configurations.
 
-Run `rcopy list --provider gh --output repos.yaml` to generate a starting point for the
-upcoming sync command. Choose the output filename with `--output`. The current
-`sync` command cannot read this format.
-For example, after adding two destinations for `dotfiles`, the configuration looks like this.
+### Initialize the current directory
+
+Save provider credentials in the OS keychain, then run `rcopy workspace init` in
+the directory that should become the workspace root.
+
+```sh
+rcopy keychain set --provider github
+rcopy keychain set --provider gitlab
+mkdir -p ~/repositories
+cd ~/repositories
+rcopy workspace init
+```
+
+Create an empty `.rcopy-workspace` marker in the current directory, even if no
+credentials are available. For each provider with all required keychain fields
+set, create a directory using its full lowercase name and an empty `repos/`
+subdirectory. GitHub and GitLab require a token. Bitbucket requires both a username
+and a token. Skip providers with missing fields. Use `auth login` separately to
+verify credentials. Never write credentials into the workspace.
+
+With only GitHub and GitLab credentials, the initial layout is:
+
+```text
+~/repositories/
+├── .rcopy-workspace
+├── github/
+│   └── repos/
+└── gitlab/
+    └── repos/
+```
+
+Initialization is idempotent. Running it again at the root creates only missing
+directories and the marker if needed. It preserves existing configuration files,
+local repositories, and unrelated files. Removing credentials never removes a
+provider directory. To add Bitbucket later, run these commands from the same root.
+
+```sh
+rcopy keychain set --provider bitbucket
+rcopy workspace init
+```
+
+This adds `bitbucket/repos/`. Initialization neither exports configuration files
+nor clones repositories. Leaving `config.yaml` absent allows the first export to
+create it without overwriting user edits.
+
+### Configuration and repository selection
+
+From the workspace root, export one file per source provider. For example, to
+copy repositories from GitHub to GitLab and Bitbucket, start with GitHub alone.
+
+```sh
+rcopy list --provider gh --output github/config.yaml
+```
+
+Edit `github/config.yaml` to choose destinations for each repository. The directory
+name supplies the source provider, so workspace entries omit `source`. The current
+standalone exporter includes `source`. Omit that field when preparing the planned
+workspace format. Each repository starts with `destinations: []`. An empty list
+skips both cloning and synchronization.
 
 ```yaml
 repos:
   - name: dotfiles
-    source: github
     destinations:
       - gitlab
       - bitbucket
+  - name: experiments
+    destinations: []
 ```
 
-Provider credentials remain configured separately from repository sync rules.
+Repeat the export for other source providers as needed. A provider directory alone
+does not select any repositories or make that provider a destination.
+
+### Preview and synchronize
+
+Run `rcopy plan` or `rcopy sync` from the root or any subdirectory. Find the nearest
+`.rcopy-workspace` by walking up from the current directory. Resolve workspace
+paths relative to that root and keep managed files inside it. If no marker is
+found, stop before making changes.
+
+1. `rcopy plan` shows each selected source, destination mirror name, and planned action.
+2. `rcopy sync` shows the plan and asks for confirmation. Use `rcopy sync --yes`
+   for unattended runs.
+3. Clone each selected source once under `<provider>/repos/<original_repo_name>/`.
+   On later runs, fetch updates into the same local copy. Push the default branch
+   from that copy to each selected destination.
+
+For the example above, `github/repos/dotfiles/` supplies both remote mirrors named
+`mirror_github_dotfiles`. Neither destination needs a local copy of the mirror.
+
+Keep local repositories between runs. Removing a configuration entry or clearing
+its destinations leaves existing copies untouched. If a source disappears, report
+the failure and preserve the local copy and remote mirrors.
 
 ## Naming mirrored repositories
 
