@@ -30,6 +30,7 @@ func loginBitbucket(workspace, token string) error {
 	if scopes != "" {
 		fmt.Println("Granted scopes:", scopes)
 	}
+	fmt.Println("Token expires: unavailable")
 	readScope, writeScope, adminScope := "repository", "repository:write", "repository:admin"
 	if strings.Contains(scopes, ":bitbucket") {
 		readScope, writeScope, adminScope = "read:repository:bitbucket", "write:repository:bitbucket", "admin:repository:bitbucket"

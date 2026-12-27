@@ -177,6 +177,9 @@ func TestBitbucketLoginPermissions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if !strings.Contains(out, "\nToken expires: unavailable\n") {
+				t.Error(out)
+			}
 			checkReport(t, out, "Bitbucket", "YES", tc.read, tc.write, tc.create, tc.ready)
 			if strings.HasPrefix(tc.name, "api ") {
 				report := strings.Join(strings.Fields(out), " ")
