@@ -65,7 +65,7 @@ func main() {
 		}
 		return
 	}
-	fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, plan, sync, auth, or keychain\n", os.Args[1])
+	fmt.Fprintf(os.Stderr, "unknown command %q; use keychain, auth, workspace, list, plan, or sync\n", os.Args[1])
 	os.Exit(2)
 }
 
@@ -198,15 +198,20 @@ Usage:
   rcopy <command> [options]
 
 Commands:
-  workspace init                            Initialize the current directory for providers with stored credentials
-  list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
-                                            List repositories and optionally export a YAML sync configuration
-  sync [--yes | --dry-run]                  Synchronize workspace repositories
-  plan --dry-run                            Preview workspace synchronization offline
-  auth login --provider <github|gitlab|bitbucket>
-                                            Check provider credentials
   keychain <set|status|remove> --provider <github|gitlab|bitbucket>
                                             Manage provider credentials
+
+  auth login --provider <github|gitlab|bitbucket>
+                                            Check provider credentials
+
+  workspace init                            Initialize the current directory for providers with stored credentials
+
+  list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
+                                            List repositories and optionally export a YAML sync configuration
+
+  plan --dry-run                            Preview workspace synchronization offline
+
+  sync [--yes | --dry-run]                  Synchronize workspace repositories
 
 `
 }
