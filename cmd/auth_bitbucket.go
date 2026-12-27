@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 type bitbucketRepositories struct {
@@ -29,6 +30,11 @@ func loginBitbucket(workspace, token string) error {
 	if scopes != "" {
 		fmt.Println("Granted scopes:", scopes)
 	}
+	readScope, writeScope, adminScope := "repository", "repository:write", "repository:admin"
+	apiToken := strings.Contains(scopes, ":bitbucket")
+	if apiToken {
+		readScope, writeScope, adminScope = "read:repository:bitbucket", "write:repository:bitbucket", "admin:repository:bitbucket"
+	}
 	read, write := "no repository to check", "no repository to check"
 	for _, repo := range repos.Values {
 		branch := repo.Mainbranch.Name
@@ -41,7 +47,7 @@ func loginBitbucket(workspace, token string) error {
 			read = err.Error()
 		}
 		write = "write scope not confirmed"
-		if hasScope(scopes, "repository:write") {
+		if hasScope(scopes, writeScope) {
 			var writable bitbucketRepositories
 			write = "contributor access not confirmed"
 			query := url.Values{"role": {"contributor"}, "q": {fmt.Sprintf("slug=%q", repo.Slug)}}
@@ -54,20 +60,23 @@ func loginBitbucket(workspace, token string) error {
 		break
 	}
 	create := "admin scope not confirmed"
-	if hasScope(scopes, "repository:admin") {
+	if hasScope(scopes, adminScope) {
 		var membership struct{ Permission string }
 		create = "workspace creation rights not confirmed"
 		if _, err := get("/user/workspaces/"+url.PathEscape(workspace)+"/permission", &membership); err != nil {
-			create = err.Error()
+			create = "workspace permission check failed: " + err.Error()
+			if apiToken && !hasScope(scopes, "read:workspace:bitbucket") {
+				create += " (check requires read:workspace:bitbucket)"
+			}
 		} else if membership.Permission == "owner" {
 			create = ""
 		}
 	}
 	printPermissions(
-		permission{"repository", ""},
-		permission{"repository", read},
-		permission{"repository:write", write},
-		permission{"repository:admin", create},
+		permission{readScope, ""},
+		permission{readScope, read},
+		permission{writeScope, write},
+		permission{adminScope, create},
 	)
 	return nil
 }

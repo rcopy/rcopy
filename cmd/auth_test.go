@@ -117,8 +117,12 @@ func checkReport(t *testing.T, out, provider, list, read, write, create, ready s
 }
 
 func TestBitbucketLoginPermissions(t *testing.T) {
+	const api = "write:repository:bitbucket, read:repository:bitbucket, admin:repository:bitbucket"
 	const all = "repository:write, repository:admin"
 	for _, tc := range []struct{ name, scopes, role, read, write, create, ready string }{
+		{"api token", api, "owner", "YES", "YES", "NO", "NO"},
+		{"api owner", api + ", read:workspace:bitbucket", "owner", "YES", "YES", "YES", "YES"},
+		{"api member", api + ", read:workspace:bitbucket", "member", "YES", "YES", "NO", "NO"},
 		{"ready", all, "owner", "YES", "YES", "YES", "YES"},
 		{"member", all, "member", "YES", "YES", "NO", "NO"},
 		{"missing scopes", "", "owner", "YES", "NO", "NO", "NO"},
@@ -147,6 +151,9 @@ func TestBitbucketLoginPermissions(t *testing.T) {
 						status = 403
 					}
 				case "/2.0/user/workspaces/team/permission":
+					if tc.name == "api token" {
+						status = 403
+					}
 					body = `{"permission":"` + tc.role + `"}`
 				default:
 					t.Fatal(r.URL)
@@ -165,7 +172,17 @@ func TestBitbucketLoginPermissions(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkReport(t, out, "Bitbucket", "YES", tc.read, tc.write, tc.create, tc.ready)
-			if !strings.Contains(out, "repository:admin") {
+			if strings.HasPrefix(tc.name, "api ") {
+				report := strings.Join(strings.Fields(out), " ")
+				for _, want := range []string{"List repositories YES read:repository:bitbucket", "Read repository YES read:repository:bitbucket", "Write to repository YES write:repository:bitbucket", "Create repository " + tc.create + " admin:repository:bitbucket"} {
+					if !strings.Contains(report, want) {
+						t.Errorf("missing %q in %s", want, out)
+					}
+				}
+				if tc.name == "api token" && !strings.Contains(out, "read:workspace:bitbucket") {
+					t.Error(out)
+				}
+			} else if !strings.Contains(out, "repository:admin") {
 				t.Error(out)
 			}
 		})
