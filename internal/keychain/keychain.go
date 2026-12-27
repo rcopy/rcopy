@@ -22,6 +22,7 @@ func System() Store { return Store{keyring.Get, keyring.Set, keyring.Delete} }
 func (s Store) Save(provider, field, value string) error {
 	return s.Set(Service, Key(provider, field), value)
 }
+
 func (s Store) Remove(provider, field string) error {
 	err := s.Delete(Service, Key(provider, field))
 	if errors.Is(err, keyring.ErrNotFound) {

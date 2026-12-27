@@ -1,5 +1,14 @@
 package provider
 
+type Repo struct {
+	Name     string
+	CloneURL string
+}
+
+type RepositoryProviderFactory interface {
+	Create(user, token, prototype string) RepositoryProvider
+}
+
 type RepositoryProvider interface {
 	GetRepos() ([]Repo, error)
 	CreateRepo(name string) (*Repo, error)
