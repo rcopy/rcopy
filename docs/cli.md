@@ -57,6 +57,11 @@ each provider’s `config.yaml` under the nearest `.rcopy-workspace` marker and
 skips repositories with no destinations. It shows a clone for a missing local
 directory or a fetch for an existing directory, followed by each default branch push.
 
+The preview goes to stdout. Configuration errors and conflicts go to stderr.
+The first error stops the preview with exit status 1 and no partial plan.
+Missing provider configurations and repositories with empty destination lists
+are silently skipped.
+
 The preview runs offline without credentials or writes. It assumes existing
 directories are clones and shows private mirror creation as conditional.
 It cannot verify remote names, permissions, or Git history.

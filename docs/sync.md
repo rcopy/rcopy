@@ -31,7 +31,10 @@ the failure and preserve the local copy and remote mirrors.
 - Push to an existing destination repository without deleting or recreating it.
 - Do not delete remote repositories or local data as part of sync.
 - Show planned repository creation and pushes before execution.
-- Report failures per repository and destination so users can see what completed.
+- Write planned actions and progress to stdout. Write conflicts and errors to
+  stderr. When an error causes a skip, identify the affected source, any
+  affected destinations, and the reason for the skip. Repositories with no
+  configured destinations are silently skipped.
 
 The first iteration does not promise to sync non-default branches or tags. Conflicting histories at an existing destination should surface as a Git push error; rcopy should not overwrite them automatically.
 
