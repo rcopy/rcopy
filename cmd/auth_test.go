@@ -90,32 +90,6 @@ func TestGitHubLoginPermissions(t *testing.T) {
 	}
 }
 
-func TestAuthLoginChecksStoredGitLabToken(t *testing.T) {
-	originalGet, originalCheck := keychainGet, checkGitLabToken
-	t.Cleanup(func() {
-		keychainGet = originalGet
-		checkGitLabToken = originalCheck
-	})
-	keychainGet = func(service, key string) (string, error) {
-		if service != keychainService || key != "gitlab.token" {
-			t.Fatalf("keychain lookup = %q/%q", service, key)
-		}
-		return "test-token", nil
-	}
-	checkGitLabToken = func(token string) error {
-		if token != "test-token" {
-			t.Fatalf("checked token = %q", token)
-		}
-		return nil
-	}
-	output, err := captureOutput(t, func() error {
-		return runAuth([]string{"login", "--provider", "gitlab"})
-	})
-	if err != nil || !strings.Contains(output, "GitLab authentication successful") {
-		t.Fatalf("runAuth error=%v output=%q", err, output)
-	}
-}
-
 func testProviderLogin(t *testing.T, provider string, transport authTransport) (string, error) {
 	t.Helper()
 	get, rt := keychainGet, http.DefaultTransport
@@ -197,6 +171,89 @@ func TestBitbucketLoginPermissions(t *testing.T) {
 			}
 			checkReport(t, out, "Bitbucket", "YES", tc.read, tc.write, tc.create, tc.ready)
 			if !strings.Contains(out, "repository:admin") {
+				t.Error(out)
+			}
+		})
+	}
+}
+
+func TestGitLabLoginPermissions(t *testing.T) {
+	for _, tc := range []struct{ name, list, read, write, create, ready string }{
+		{"ready", "YES", "YES", "YES", "YES", "YES"},
+		{"protected", "YES", "YES", "NO", "YES", "NO"},
+		{"no creation", "YES", "YES", "YES", "NO", "NO"},
+		{"repository write", "YES", "YES", "YES", "NO", "NO"},
+		{"read only", "YES", "YES", "NO", "NO", "NO"},
+		{"no scopes", "YES", "YES", "NO", "NO", "NO"},
+		{"empty", "YES", "NO", "NO", "YES", "NO"},
+		{"list denied", "NO", "NO", "NO", "YES", "NO"},
+		{"read denied", "YES", "NO", "YES", "YES", "NO"},
+		{"rejected", "", "", "", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := testProviderLogin(t, "gitlab", func(r *http.Request) (*http.Response, error) {
+				if r.Method != "GET" || r.URL.Host != "gitlab.com" || r.Header.Get("PRIVATE-TOKEN") != "test-token" {
+					t.Fatal(r.URL)
+				}
+				status, body := 200, "{}"
+				switch r.URL.EscapedPath() {
+				case "/api/v4/user":
+					body = `{"can_create_project":true}`
+					if tc.name == "rejected" {
+						status = 401
+					}
+					if tc.name == "no creation" {
+						body = `{"can_create_project":false}`
+					}
+				case "/api/v4/personal_access_tokens/self":
+					body = `{"scopes":["api"]}`
+					switch tc.name {
+					case "repository write":
+						body = `{"scopes":["read_api","write_repository"]}`
+					case "read only":
+						body = `{"scopes":["read_api"]}`
+					case "no scopes":
+						status = 403
+					}
+				case "/api/v4/projects":
+					if r.URL.Query().Get("membership") != "true" {
+						t.Fatal(r.URL)
+					}
+					body = `[{"id":42,"path_with_namespace":"me/demo","default_branch":"dev/main","namespace":{"kind":"user"}}]`
+					if tc.name == "empty" {
+						body = "[]"
+					}
+					if tc.name == "list denied" {
+						status = 403
+					}
+				case "/api/v4/projects/42/repository/tree":
+					if r.URL.Query().Get("ref") != "dev/main" {
+						t.Fatal(r.URL)
+					}
+					if tc.name == "read denied" {
+						status = 403
+					}
+				case "/api/v4/projects/42/repository/branches/dev%2Fmain":
+					body = `{"can_push":true}`
+					if tc.name == "protected" {
+						body = `{"can_push":false}`
+					}
+				default:
+					t.Fatal(r.URL)
+				}
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			if tc.name == "rejected" {
+				if err == nil || out != "" {
+					t.Fatal(err, out)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkReport(t, out, "GitLab", tc.list, tc.read, tc.write, tc.create, tc.ready)
+			if tc.name == "ready" && (!strings.Contains(out, "Granted scopes: api") || !strings.Contains(out, "Repository: me/demo (dev/main)")) {
 				t.Error(out)
 			}
 		})
