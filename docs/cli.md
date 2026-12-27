@@ -57,15 +57,22 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--outp
 
 ## Preview synchronization
 
-Run `rcopy sync --dry-run` anywhere inside a [workspace](workspace.md). It reads
-each provider’s `config.yaml` under the nearest `.rcopy-workspace` marker and
-skips repositories with no destinations. It shows a clone for a missing local
-directory or a fetch for an existing directory, followed by each default branch push.
+Run from the [workspace](workspace.md) root containing `.rcopy-workspace`.
+Every sync requires one source provider, including dry runs.
 
-The preview goes to stdout. Configuration errors and conflicts go to stderr.
-The first error stops the preview with exit status 1 and no partial plan.
-Missing provider configurations and repositories with empty destination lists
-are silently skipped.
+```sh
+rcopy sync --provider gh --dry-run
+rcopy sync --provider gh --config ../backup.yaml --dry-run
+```
+
+The first command reads only `github/config.yaml`. The second reads only
+`../backup.yaml`. Both use `github/repos/` for local copies. A missing file
+or invalid configuration stops sync with exit status 1 before any changes.
+Repositories with empty destination lists are skipped.
+
+The preview shows a clone for a missing local directory or a fetch for an
+existing directory, followed by each default branch push. The preview goes
+to stdout. Errors and conflicts go to stderr.
 
 The preview runs offline without credentials or writes. It assumes existing
 directories are clones and shows private mirror creation as conditional.
@@ -73,8 +80,8 @@ It cannot verify remote names, permissions, or Git history.
 
 ## Synchronize repositories
 
-Run `rcopy sync` to review the plan and confirm it with `y` or `yes`.
-Use `rcopy sync --yes` for unattended runs or `rcopy sync --dry-run` for the offline preview.
+Run `rcopy sync --provider gh` to review the plan and confirm it with `y` or `yes`.
+Use the same `--config` as in the preview. Add `--yes` for unattended runs.
 Git fetches update remote-tracking branches and leave local edits alone.
 Only the source default branch is pushed. A failed push leaves other destinations
 eligible for [synchronization](sync.md) and the command exits with an error.

@@ -1,7 +1,7 @@
 # Workspace workflow
 
-`rcopy workspace init` creates the directory layout. `rcopy sync --dry-run` previews
-[synchronization](sync.md) from the workspace root or any subdirectory.
+`rcopy workspace init` creates the directory layout. `rcopy sync --provider gh --dry-run` previews
+[synchronization](sync.md) for GitHub from the workspace root.
 
 ## Initialize the current directory
 
@@ -68,9 +68,9 @@ copy repositories from GitHub to GitLab and Bitbucket, start with GitHub alone.
 rcopy list --provider gh --output github/config.yaml
 ```
 
-Edit `github/config.yaml` to choose destinations for each repository. The directory
-name supplies the source provider, so `source` is optional.
-If present, it must match the directory name. Each repository starts with `destinations: []`. An empty list
+Edit `github/config.yaml` to choose destinations for each repository. The required
+`--provider` flag selects the source. The optional `source` field must match
+the full provider name. Each repository starts with `destinations: []`. An empty list
 skips both cloning and synchronization.
 
 ```yaml

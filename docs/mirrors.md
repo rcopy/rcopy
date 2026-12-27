@@ -28,7 +28,7 @@ When reading a mirror name, split only at the first two underscores. For example
 intended purpose. Anyone can create a matching name, so it cannot prove that
 `rcopy` created the repository.
 
-Show the generated name in `rcopy sync --dry-run` and use it for destination lookups,
+Show the generated name in `rcopy sync --provider gh --dry-run` and use it for destination lookups,
 creation, and pushes. In the example above, a repository named `dotfiles` on
 GitLab is separate from `mirror_github_dotfiles` and must remain untouched.
 Check the destination's naming rules and account for URL slug normalization.

@@ -18,20 +18,25 @@ import (
 
 func runSync(args []string) error {
 	flags := flag.NewFlagSet("sync", flag.ContinueOnError)
+	provider := providerFlag(flags)
+	config := flags.String("config", "", "source configuration file (default <provider>/config.yaml)")
 	yes := flags.Bool("yes", false, "skip confirmation")
 	dry := flags.Bool("dry-run", false, "preview offline")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
+	if *provider == "" {
+		return errors.New("sync requires --provider <github|gitlab|bitbucket>")
+	}
 	if flags.NArg() != 0 || (*yes && *dry) {
-		return errors.New("usage: rcopy sync [--yes | --dry-run]")
+		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run]")
 	}
 	root, err := openWorkspace()
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	jobs, err := readPlan(root)
+	jobs, err := readPlan(root, *provider, *config)
 	if err != nil {
 		return err
 	}

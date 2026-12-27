@@ -13,14 +13,15 @@ keeps its commits.
 
 Install Git and configure the provider credentials in the [keychain](keychain.md).
 
-Run `rcopy sync` from the root or any subdirectory. Find the nearest
-`.rcopy-workspace` by walking up from the current directory. Resolve workspace
-paths relative to that root and keep managed files inside it. If no marker is
-found, stop before making changes.
+Run from the directory containing the regular `.rcopy-workspace` file.
+Specify the source with `--provider` on every run. For GitHub, the default
+configuration is `github/config.yaml`. To read a different file, pass an absolute
+path or a path relative to the workspace root with `--config`. The location of
+the configuration never changes where sync stores repositories.
 
-1. `rcopy sync --dry-run` previews each source, destination mirror name, action,
+1. `rcopy sync --provider gh --dry-run` previews each source, destination mirror name, action,
    and conflict without changing local files or remote repositories.
-2. `rcopy sync` shows the same preview and asks for confirmation. Use `rcopy sync --yes`
+2. `rcopy sync --provider gh` shows the same preview and asks for confirmation. Use `rcopy sync --provider gh --yes`
    for unattended runs.
 3. Clone each selected source once under `<provider>/repos/<original_repo_name>/`.
    On later runs, fetch updates into the same local copy. Push the default branch

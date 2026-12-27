@@ -29,15 +29,27 @@ func TestSyncDefaultBranch(t *testing.T) {
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 	base := t.TempDir()
-	root, err := os.OpenRoot(base)
+	t.Chdir(base)
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := openWorkspace()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
 	src := filepath.Join(base, "source")
 	dst := filepath.Join(base, "mirror")
-	j := syncJob{"github", "app", "github/repos/app", "clone", []string{"gitlab"}}
-	local := filepath.Join(base, j.local)
+	config := filepath.Join(t.TempDir(), "backup.yaml")
+	if err := os.WriteFile(config, []byte("repos: [{name: app, destinations: [gitlab]}]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := readPlan(root, "github", config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := jobs[0]
+	local := filepath.Join(base, "github/repos/app")
 	source := &syncAccount{repos: map[string]string{"app": src}}
 	remote := "https://gitlab.com/user/" + j.mirror() + ".git"
 	target := &syncAccount{provider: mirrorProvider{remote: remote}, owner: "user", host: "gitlab.com", repos: map[string]string{}}

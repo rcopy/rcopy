@@ -46,8 +46,8 @@ Edit `github/config.yaml`. Set `destinations: [gitlab]` for each repository you 
 to mirror. Leave the others at `destinations: []`. Preview the changes, then confirm the sync.
 
 ```sh
-rcopy sync --dry-run
-rcopy sync
+rcopy sync --provider gh --dry-run
+rcopy sync --provider gh
 ```
 
 GitHub and GitLab store a token in the OS keychain. Bitbucket also stores a username
@@ -145,8 +145,16 @@ Fill in the destinations manually in the [workspace configuration](docs/workspac
 
 ### `sync`
 
-Run `rcopy sync --dry-run` inside the workspace for an [offline preview](docs/cli.md#preview-synchronization).
-Run `rcopy sync` to confirm and execute the preview, or `rcopy sync --yes` to skip confirmation.
+Run from the workspace root. `--provider` selects one source and is required even
+for an [offline preview](docs/cli.md#preview-synchronization).
+
+```text
+rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run]
+```
+
+By default, sync reads `<provider>/config.yaml`. Use `--config` to read another
+file. Local repositories always go under `<provider>/repos/` in the workspace.
+Use `--dry-run` to preview or `--yes` to skip confirmation.
 
 ## License
 
