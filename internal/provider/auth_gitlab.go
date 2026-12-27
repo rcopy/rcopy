@@ -1,4 +1,4 @@
-package main
+package provider
 
 import (
 	"fmt"
@@ -9,7 +9,8 @@ import (
 	"time"
 )
 
-func loginGitLab(token string) error {
+func loginGitLab(token string) (Report, error) {
+	var report Report
 	get := func(path string, result any) error {
 		_, err := authGet("https://gitlab.com/api/v4"+path, http.Header{"Private-Token": {token}}, result)
 		return err
@@ -18,10 +19,8 @@ func loginGitLab(token string) error {
 		CanCreateProject bool `json:"can_create_project"`
 	}
 	if err := get("/user", &user); err != nil {
-		return fmt.Errorf("GitLab authentication failed: %w", err)
+		return Report{}, fmt.Errorf("GitLab authentication failed: %w", err)
 	}
-	fmt.Println("GitLab authentication successful")
-	fmt.Println()
 	var details struct {
 		Scopes    []string
 		ExpiresAt string `json:"expires_at"`
@@ -29,12 +28,9 @@ func loginGitLab(token string) error {
 	if err := get("/personal_access_tokens/self", &details); err != nil {
 		details.Scopes = nil
 		details.ExpiresAt = ""
-	} else if len(details.Scopes) > 0 {
-		fmt.Println("Granted scopes:", strings.Join(details.Scopes, ", "))
-		fmt.Println()
 	}
-	fmt.Println("Token expires:", tokenExpiration(details.ExpiresAt, time.DateOnly, time.Now()))
-	fmt.Println()
+	report.Scopes = strings.Join(details.Scopes, ", ")
+	report.Expiration = tokenExpiration(details.ExpiresAt, time.DateOnly, time.Now())
 	api := slices.Contains(details.Scopes, "api")
 	create := ""
 	if !api {
@@ -59,7 +55,7 @@ func loginGitLab(token string) error {
 			if project.Namespace.Kind != "user" || project.Branch == "" {
 				continue
 			}
-			fmt.Printf("Repository: %s (%s)\n", project.Path, project.Branch)
+			report.Repository = fmt.Sprintf("%s (%s)", project.Path, project.Branch)
 			path := fmt.Sprintf("/projects/%d/repository/", project.ID)
 			read = ""
 			if err := get(path+"tree?per_page=1&ref="+url.QueryEscape(project.Branch), nil); err != nil {
@@ -80,11 +76,9 @@ func loginGitLab(token string) error {
 			break
 		}
 	}
-	printPermissions(
-		permission{"read_api", list},
-		permission{"read_repository", read},
-		permission{"write_repository", write},
-		permission{"api", create},
-	)
-	return nil
+	report.List = Permission{"read_api", list}
+	report.Read = Permission{"read_repository", read}
+	report.Write = Permission{"write_repository", write}
+	report.Create = Permission{"api", create}
+	return report, nil
 }

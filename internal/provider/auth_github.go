@@ -1,4 +1,4 @@
-package main
+package provider
 
 import (
 	"fmt"
@@ -12,24 +12,19 @@ func githubGet(token, path string, result any) (http.Header, error) {
 	return authGet("https://api.github.com"+path, http.Header{"Authorization": {"Bearer " + token}, "Accept": {"application/vnd.github+json"}}, result)
 }
 
-func loginGitHub(token string) error {
+func loginGitHub(token string) (Report, error) {
+	var report Report
 	headers, err := githubGet(token, "/user", nil)
 	if err != nil {
-		return fmt.Errorf("GitHub authentication failed: %w", err)
+		return Report{}, fmt.Errorf("GitHub authentication failed: %w", err)
 	}
-	fmt.Println("GitHub authentication successful")
-	fmt.Println()
 	scopes := headers.Get("X-OAuth-Scopes")
 	grantReason := "private repository scope not confirmed"
 	if hasScope(scopes, "repo") {
 		grantReason = ""
 	}
-	if scopes != "" {
-		fmt.Println("Granted scopes:", scopes)
-		fmt.Println()
-	}
-	fmt.Println("Token expires:", tokenExpiration(headers.Get("GitHub-Authentication-Token-Expiration"), time.DateTime+" UTC", time.Now()))
-	fmt.Println()
+	report.Scopes = scopes
+	report.Expiration = tokenExpiration(headers.Get("GitHub-Authentication-Token-Expiration"), time.DateTime+" UTC", time.Now())
 	listScope, readScope, writeScope, createScope := "repo", "repo", "repo", "repo"
 	if strings.HasPrefix(token, "github_pat_") {
 		listScope, readScope, writeScope, createScope = "Metadata (read)", "Contents (read)", "Contents (write)", "Repository creation (write)"
@@ -54,7 +49,7 @@ func loginGitHub(token string) error {
 			if repo.Archived || repo.Disabled || repo.FullName == "" || repo.Branch == "" {
 				continue
 			}
-			fmt.Printf("Repository: %s (%s)\n", repo.FullName, repo.Branch)
+			report.Repository = fmt.Sprintf("%s (%s)", repo.FullName, repo.Branch)
 			readReason = ""
 			if _, err := githubGet(token, "/repos/"+repo.FullName+"/contents/?ref="+url.QueryEscape(repo.Branch), nil); err != nil {
 				readReason = err.Error()
@@ -67,11 +62,9 @@ func loginGitHub(token string) error {
 		}
 	}
 
-	printPermissions(
-		permission{listScope, listReason},
-		permission{readScope, readReason},
-		permission{writeScope, writeReason},
-		permission{createScope, grantReason},
-	)
-	return nil
+	report.List = Permission{listScope, listReason}
+	report.Read = Permission{readScope, readReason}
+	report.Write = Permission{writeScope, writeReason}
+	report.Create = Permission{createScope, grantReason}
+	return report, nil
 }

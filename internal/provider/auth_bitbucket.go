@@ -1,4 +1,4 @@
-package main
+package provider
 
 import (
 	"fmt"
@@ -14,7 +14,8 @@ type bitbucketRepositories struct {
 	}
 }
 
-func loginBitbucket(workspace, token string) error {
+func loginBitbucket(workspace, token string) (Report, error) {
+	var report Report
 	get := func(path string, result any) (http.Header, error) {
 		return authGet("https://api.bitbucket.org/2.0"+path, http.Header{"Authorization": {"Bearer " + token}, "Accept": {"application/json"}}, result)
 	}
@@ -22,17 +23,11 @@ func loginBitbucket(workspace, token string) error {
 	var repos bitbucketRepositories
 	headers, err := get(path+"?pagelen=100&sort=-updated_on", &repos)
 	if err != nil {
-		return fmt.Errorf("Bitbucket authentication failed: %w", err)
+		return Report{}, fmt.Errorf("Bitbucket authentication failed: %w", err)
 	}
-	fmt.Println("Bitbucket authentication successful")
-	fmt.Println()
 	scopes := headers.Get("X-OAuth-Scopes")
-	if scopes != "" {
-		fmt.Println("Granted scopes:", scopes)
-		fmt.Println()
-	}
-	fmt.Println("Token expires: unavailable")
-	fmt.Println()
+	report.Scopes = scopes
+	report.Expiration = "unavailable"
 	readScope, writeScope, adminScope := "repository", "repository:write", "repository:admin"
 	if strings.Contains(scopes, ":bitbucket") {
 		readScope, writeScope, adminScope = "read:repository:bitbucket", "write:repository:bitbucket", "admin:repository:bitbucket"
@@ -43,7 +38,7 @@ func loginBitbucket(workspace, token string) error {
 		if branch == "" || repo.Slug == "" {
 			continue
 		}
-		fmt.Printf("Repository: %s/%s (%s)\n", workspace, repo.Slug, branch)
+		report.Repository = fmt.Sprintf("%s/%s (%s)", workspace, repo.Slug, branch)
 		read = ""
 		if _, err := get(path+"/"+url.PathEscape(repo.Slug)+"/src/"+url.PathEscape(branch)+"/", nil); err != nil {
 			read = err.Error()
@@ -65,11 +60,9 @@ func loginBitbucket(workspace, token string) error {
 	if hasScope(scopes, adminScope) {
 		create = ""
 	}
-	printPermissions(
-		permission{readScope, ""},
-		permission{readScope, read},
-		permission{writeScope, write},
-		permission{adminScope, create},
-	)
-	return nil
+	report.List = Permission{readScope, ""}
+	report.Read = Permission{readScope, read}
+	report.Write = Permission{writeScope, write}
+	report.Create = Permission{adminScope, create}
+	return report, nil
 }

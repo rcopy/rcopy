@@ -1,18 +1,8 @@
 package main
 
 import (
-	"encoding/json"
-	"flag"
 	"fmt"
-	"io"
 	"os"
-	"sort"
-	"strings"
-	"text/tabwriter"
-
-	"github.com/rcopy/rcopy/internal/keychain"
-	"github.com/rcopy/rcopy/internal/provider"
-	"gopkg.in/yaml.v2"
 )
 
 func main() {
@@ -61,127 +51,6 @@ func main() {
 	}
 	fmt.Fprintf(os.Stderr, "unknown command %q; use keychain, auth, workspace, list, or sync\n", os.Args[1])
 	os.Exit(2)
-}
-
-func runList(args []string) error {
-	flags := flag.NewFlagSet("list", flag.ContinueOnError)
-	provider := providerFlag(flags)
-	outputPath := flags.String("output", "", "write a YAML sync configuration to a new file")
-	format := flags.String("format", "text", "text or json")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	if flags.NArg() != 0 {
-		return fmt.Errorf("unexpected arguments: %s", strings.Join(flags.Args(), " "))
-	}
-	if *format != "text" && *format != "json" {
-		return fmt.Errorf("--format must be text or json")
-	}
-
-	providers, err := store.Configured(*provider)
-	if err != nil {
-		return err
-	}
-	if len(providers) == 0 {
-		if *provider != "" {
-			return fmt.Errorf("missing credentials for %s; run rcopy keychain set --provider %s", *provider, *provider)
-		}
-		return fmt.Errorf("no providers have complete credentials; run rcopy keychain set --provider <github|gitlab|bitbucket>")
-	}
-	return listRepositories(providers, *format, *outputPath, resolveProvider, os.Stdout)
-}
-
-type listedRepo struct {
-	Provider string `json:"provider"`
-	Name     string `json:"name"`
-	CloneURL string `json:"clone_url"`
-}
-
-func listRepositories(providers []keychain.Credentials, format, outputPath string,
-	createProvider func(keychain.Credentials) provider.RepositoryProvider, output io.Writer) error {
-	listed := []listedRepo{}
-	for _, credentials := range providers {
-		name := credentials.Provider
-		repos, err := createProvider(credentials).GetRepos()
-		if err != nil {
-			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
-		}
-		for _, repo := range repos {
-			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, CloneURL: repo.CloneURL})
-		}
-	}
-	sort.Slice(listed, func(i, j int) bool {
-		if listed[i].Provider == listed[j].Provider {
-			return listed[i].Name < listed[j].Name
-		}
-		return listed[i].Provider < listed[j].Provider
-	})
-	if outputPath != "" {
-		if err := exportList(outputPath, listed); err != nil {
-			return fmt.Errorf("cannot export sync configuration to %q: %w", outputPath, err)
-		}
-	}
-	return writeList(output, format, listed)
-}
-
-func exportList(filename string, listed []listedRepo) error {
-	type syncRepo struct {
-		Name         string
-		Source       string
-		Destinations []string
-	}
-	var config struct{ Repos []syncRepo }
-	for _, repo := range listed {
-		config.Repos = append(config.Repos, syncRepo{Name: repo.Name, Source: repo.Provider})
-	}
-	data, err := yaml.Marshal(config)
-	if err != nil {
-		return err
-	}
-	file, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	if _, err := file.Write(data); err != nil {
-		file.Close()
-		return err
-	}
-	return file.Close()
-}
-
-func writeList(output io.Writer, format string, repos []listedRepo) error {
-	if format == "json" {
-		return json.NewEncoder(output).Encode(repos)
-	}
-	if len(repos) == 0 {
-		_, err := fmt.Fprintln(output, "No repositories found.")
-		return err
-	}
-	w := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
-	if _, err := fmt.Fprintln(w, "PROVIDER\tREPOSITORY\tCLONE URL"); err != nil {
-		return err
-	}
-	for _, repo := range repos {
-		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", repo.Provider, repo.Name, repo.CloneURL); err != nil {
-			return err
-		}
-	}
-	return w.Flush()
-}
-
-func resolveProvider(credentials keychain.Credentials) provider.RepositoryProvider {
-	var factory provider.RepositoryProviderFactory
-	switch credentials.Provider {
-	case "github":
-		factory = &provider.GitHubFactoryInstance
-	case "gitlab":
-		factory = &provider.GitLabFactoryInstance
-	case "bitbucket":
-		factory = &provider.BitBucketFactoryInstance
-	default:
-		panic("unknown provider: " + credentials.Provider)
-	}
-	return factory.Create(credentials.Username, credentials.Token, "http")
 }
 
 func Help() string {

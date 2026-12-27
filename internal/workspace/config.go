@@ -11,11 +11,13 @@ import (
 
 type Config struct {
 	Filename string `yaml:"-"`
-	Repos    []struct {
-		Name         string
-		Source       string
-		Destinations []string
-	}
+	Repos    []Repository
+}
+
+type Repository struct {
+	Name         string
+	Source       string
+	Destinations []string
 }
 
 func ReadConfig(root *os.Root, source, filename string) (*Config, error) {
@@ -40,4 +42,20 @@ func ReadConfig(root *os.Root, source, filename string) (*Config, error) {
 	}
 	config.Filename = filename
 	return &config, nil
+}
+
+func (config Config) Write(filename string) error {
+	data, err := yaml.Marshal(config)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }

@@ -1,4 +1,4 @@
-package main
+package provider
 
 import (
 	"encoding/json"
@@ -39,26 +39,11 @@ func hasScope(scopes, want string) bool {
 	return false
 }
 
-type permission struct{ scope, reason string }
+type Permission struct{ Scope, Reason string }
 
-func printPermissions(list, read, write, create permission) {
-	fmt.Printf("%-22s %-7s %s\n", "Capability", "Result", "Required scope or permission")
-	ready := "YES"
-	printCheck := func(name string, check permission) {
-		scope, reason := check.scope, check.reason
-		result := "YES"
-		if reason != "" {
-			result, ready = "NO", "NO"
-			scope += " — " + reason
-		}
-		fmt.Printf("%-22s %-7s %s\n", name, result, scope)
-	}
-	printCheck("List repositories", list)
-	printCheck("Read repository", read)
-	printCheck("Write to repository", write)
-	printCheck("Create repository", create)
-	fmt.Println()
-	fmt.Println("Token ready:", ready)
+type Report struct {
+	Scopes, Expiration, Repository string
+	List, Read, Write, Create      Permission
 }
 
 func tokenExpiration(value, layout string, now time.Time) string {

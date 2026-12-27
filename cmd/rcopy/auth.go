@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+
+	"github.com/rcopy/rcopy/internal/provider"
 )
 
 func runAuth(args []string) error {
@@ -12,45 +14,58 @@ func runAuth(args []string) error {
 	}
 	flags := flag.NewFlagSet("auth login", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	provider := providerFlag(flags)
+	selected := providerFlag(flags)
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", flags.Args())
 	}
-	if *provider == "" {
+	if *selected == "" {
 		return fmt.Errorf("--provider is required for auth login")
 	}
-	providerName := "GitHub"
-	if *provider == "gitlab" {
-		providerName = "GitLab"
-	} else if *provider == "bitbucket" {
-		providerName = "Bitbucket"
-	}
-	if *provider == "bitbucket" {
-		username, err := store.Credential(*provider, "username")
-		if err != nil {
-			return err
-		}
-		token, err := store.Credential(*provider, "token")
-		if err != nil {
-			return err
-		}
-		if username == "" || token == "" {
-			return fmt.Errorf("Bitbucket username and token are required; run rcopy keychain set --provider bitbucket")
-		}
-		return loginBitbucket(username, token)
-	}
-	token, err := store.Credential(*provider, "token")
+	name := map[string]string{"github": "GitHub", "gitlab": "GitLab", "bitbucket": "Bitbucket"}[*selected]
+	credentials, err := store.Configured(*selected)
 	if err != nil {
 		return err
 	}
-	if token == "" {
-		return fmt.Errorf("%s token is not set; run rcopy keychain set --provider %s", providerName, *provider)
+	if len(credentials) == 0 {
+		if *selected == "bitbucket" {
+			return fmt.Errorf("Bitbucket username and token are required; run rcopy keychain set --provider bitbucket")
+		}
+		return fmt.Errorf("%s token is not set; run rcopy keychain set --provider %s", name, *selected)
 	}
-	if *provider == "github" {
-		return loginGitHub(token)
+	r, err := provider.Login(credentials[0])
+	if err != nil {
+		return err
 	}
-	return loginGitLab(token)
+	fmt.Println(name, "authentication successful")
+	fmt.Println()
+	if r.Scopes != "" {
+		fmt.Println("Granted scopes:", r.Scopes)
+		fmt.Println()
+	}
+	fmt.Println("Token expires:", r.Expiration)
+	fmt.Println()
+	if r.Repository != "" {
+		fmt.Println("Repository:", r.Repository)
+	}
+	fmt.Printf("%-22s %-7s %s\n", "Capability", "Result", "Required scope or permission")
+	ready := "YES"
+	printCheck := func(name string, check provider.Permission) {
+		scope, reason := check.Scope, check.Reason
+		result := "YES"
+		if reason != "" {
+			result, ready = "NO", "NO"
+			scope += " — " + reason
+		}
+		fmt.Printf("%-22s %-7s %s\n", name, result, scope)
+	}
+	printCheck("List repositories", r.List)
+	printCheck("Read repository", r.Read)
+	printCheck("Write to repository", r.Write)
+	printCheck("Create repository", r.Create)
+	fmt.Println()
+	fmt.Println("Token ready:", ready)
+	return nil
 }

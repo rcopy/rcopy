@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -92,24 +91,12 @@ func loadAccount(name string) (*syncAccount, error) {
 		return nil, errors.New("missing keychain credentials")
 	}
 	c := creds[0]
-	var user struct{ Login, Username string }
-	owner, username, host := c.Username, "x-token-auth", "bitbucket.org"
-	switch name {
-	case "github":
-		_, err = githubGet(c.Token, "/user", &user)
-		owner, username, host = user.Login, "x-access-token", "github.com"
-	case "gitlab":
-		_, err = authGet("https://gitlab.com/api/v4/user", http.Header{"Private-Token": {c.Token}}, &user)
-		owner, username, host = user.Username, "oauth2", "gitlab.com"
-	}
+	owner, username, host, err := provider.GitIdentity(c)
 	if err != nil {
 		return nil, err
 	}
-	if owner == "" {
-		return nil, errors.New("missing account name")
-	}
 	a := &syncAccount{
-		provider: resolveProvider(c),
+		provider: provider.New(c),
 		owner:    owner,
 		host:     host,
 		header:   "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+c.Token)),
