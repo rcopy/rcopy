@@ -67,4 +67,12 @@ directories are clones and shows private mirror creation as conditional.
 It cannot verify remote names, permissions, or Git history.
 Running `rcopy plan` without `--dry-run` returns a “not implemented” error.
 
+## Synchronize repositories
+
+Run `rcopy sync` to review the plan and confirm it with `y` or `yes`.
+Use `rcopy sync --yes` for unattended runs or `rcopy sync --dry-run` for the offline preview.
+Git fetches update remote-tracking branches and leave local edits alone.
+Only the source default branch is pushed. A failed push leaves other destinations
+eligible for [synchronization](sync.md) and the command exits with an error.
+
 [Documentation index](index.md)

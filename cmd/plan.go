@@ -63,7 +63,36 @@ func workspacePlan() (string, error) {
 		return "", err
 	}
 	defer root.Close()
+	jobs, err := readPlan(root)
+	if err != nil {
+		return "", err
+	}
+	return preview(jobs), nil
+}
+
+type syncJob struct {
+	source, name, local, action string
+	destinations                []string
+}
+
+func (j syncJob) mirror() string { return "mirror_" + j.source + "_" + j.name }
+
+func preview(jobs []syncJob) string {
+	if len(jobs) == 0 {
+		return "No repositories selected.\n"
+	}
 	var plan strings.Builder
+	for _, j := range jobs {
+		fmt.Fprintf(&plan, "%s %s\n", j.action, j.local)
+		for _, dest := range j.destinations {
+			fmt.Fprintf(&plan, "  push default branch to %s/%s (create private if missing)\n", dest, j.mirror())
+		}
+	}
+	return plan.String()
+}
+
+func readPlan(root *os.Root) ([]syncJob, error) {
+	var jobs []syncJob
 	targets := map[string]bool{}
 	for _, source := range slices.Sorted(maps.Keys(providerFields)) {
 		filename := filepath.Join(source, "config.yaml")
@@ -72,7 +101,7 @@ func workspacePlan() (string, error) {
 			continue
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		var config struct {
 			Repos []struct {
@@ -82,7 +111,7 @@ func workspacePlan() (string, error) {
 			}
 		}
 		if err := yaml.UnmarshalStrict(data, &config); err != nil {
-			return "", fmt.Errorf("%s: %w", filename, err)
+			return nil, fmt.Errorf("%s: %w", filename, err)
 		}
 		seen := map[string]bool{}
 		for _, repo := range config.Repos {
@@ -90,13 +119,13 @@ func workspacePlan() (string, error) {
 				continue
 			}
 			if repo.Source != "" && repo.Source != source {
-				return "", fmt.Errorf("%s: conflicting source %q for %q", filename, repo.Source, repo.Name)
+				return nil, fmt.Errorf("%s: conflicting source %q for %q", filename, repo.Source, repo.Name)
 			}
 			if !filepath.IsLocal(repo.Name) || filepath.Base(repo.Name) != repo.Name || repo.Name == "." {
-				return "", fmt.Errorf("%s: invalid repository name %q", filename, repo.Name)
+				return nil, fmt.Errorf("%s: invalid repository name %q", filename, repo.Name)
 			}
 			if seen[repo.Name] {
-				return "", fmt.Errorf("%s: duplicate repository %q", filename, repo.Name)
+				return nil, fmt.Errorf("%s: duplicate repository %q", filename, repo.Name)
 			}
 			seen[repo.Name] = true
 			local := filepath.Join(source, "repos", repo.Name)
@@ -104,29 +133,26 @@ func workspacePlan() (string, error) {
 			info, err := root.Lstat(local)
 			if err == nil {
 				if !info.IsDir() {
-					return "", fmt.Errorf("%s is not a directory", local)
+					return nil, fmt.Errorf("%s is not a directory", local)
 				}
 				action = "fetch"
 			} else if !errors.Is(err, os.ErrNotExist) {
-				return "", err
+				return nil, err
 			}
-			fmt.Fprintf(&plan, "%s %s\n", action, local)
+			job := syncJob{source, repo.Name, local, action, repo.Destinations}
 			for _, dest := range repo.Destinations {
 				if _, ok := providerFields[dest]; !ok {
-					return "", fmt.Errorf("%s: unknown destination %q for %q", filename, dest, repo.Name)
+					return nil, fmt.Errorf("%s: unknown destination %q for %q", filename, dest, repo.Name)
 				}
-				target := dest + "/mirror_" + source + "_" + repo.Name
+				target := dest + "/" + job.mirror()
 				key := strings.ToLower(target)
 				if targets[key] {
-					return "", fmt.Errorf("%s: conflicting destination %s", filename, target)
+					return nil, fmt.Errorf("%s: conflicting destination %s", filename, target)
 				}
 				targets[key] = true
-				fmt.Fprintf(&plan, "  push default branch to %s (create private if missing)\n", target)
 			}
+			jobs = append(jobs, job)
 		}
 	}
-	if plan.Len() == 0 {
-		return "No repositories selected.\n", nil
-	}
-	return plan.String(), nil
+	return jobs, nil
 }

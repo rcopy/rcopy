@@ -16,7 +16,7 @@ Bitbucket Cloud. Organization and group repositories are outside the current sco
   - [Required scopes by provider](permissions.md#scope-information)
 - [Workspace initialization](workspace.md)
   - [Configuration and repository selection](workspace.md#configuration-and-repository-selection)
-- [Planned workspace synchronization](sync.md)
+- [Workspace synchronization](sync.md)
   - [Preview and execution](sync.md#preview-and-execution)
   - [Naming mirrored repositories](mirrors.md)
   - [Later considerations](sync.md#later-considerations)

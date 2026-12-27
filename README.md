@@ -16,7 +16,7 @@
 ## Overview
 
 Use `rcopy` to check credentials, list repositories, and prepare workspaces for
-GitHub, GitLab, and Bitbucket Cloud. Workspace [synchronization](docs/sync.md) is planned.
+GitHub, GitLab, and Bitbucket Cloud. Run [synchronization](docs/sync.md) with `rcopy sync`.
 
 ## Setup
 

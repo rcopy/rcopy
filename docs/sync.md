@@ -1,6 +1,6 @@
-# Planned workspace synchronization
+# Workspace synchronization
 
-The CLI does not currently implement `sync`. This page describes the planned workflow.
+Install Git and configure the provider credentials in the [keychain](keychain.md).
 
 ## Preview and execution
 

@@ -1,6 +1,6 @@
 # Naming mirrored repositories
 
-For the [upcoming sync command](sync.md), derive each destination repository name from the
+For the [sync command](sync.md), derive each destination repository name from the
 configured source. Use the same name on every destination.
 
 ```text

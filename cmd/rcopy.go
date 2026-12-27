@@ -44,6 +44,13 @@ func main() {
 		}
 		return
 	}
+	if os.Args[1] == "sync" {
+		if err := runSync(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if os.Args[1] == "plan" {
 		if err := runPlan(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -58,7 +65,7 @@ func main() {
 		}
 		return
 	}
-	fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, plan, auth, or keychain\n", os.Args[1])
+	fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, plan, sync, auth, or keychain\n", os.Args[1])
 	os.Exit(2)
 }
 
@@ -194,6 +201,7 @@ Commands:
   workspace init                            Initialize the current directory for providers with stored credentials
   list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
                                             List repositories and optionally export a YAML sync configuration
+  sync [--yes | --dry-run]                  Synchronize workspace repositories
   plan --dry-run                            Preview workspace synchronization offline
   auth login --provider <github|gitlab|bitbucket>
                                             Check provider credentials
