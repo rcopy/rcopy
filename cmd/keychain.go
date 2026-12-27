@@ -5,7 +5,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/zalando/go-keyring"
@@ -117,6 +119,38 @@ func getCredential(provider, field string) (string, error) {
 		return "", fmt.Errorf("cannot read %s from OS keychain: %w", field, err)
 	}
 	return value, nil
+}
+
+type providerCredentials struct {
+	provider, username, token string
+}
+
+func configuredProviders(selected string) ([]providerCredentials, error) {
+	var result []providerCredentials
+nextProvider:
+	for _, name := range slices.Sorted(maps.Keys(providerFields)) {
+		if selected != "" && selected != name {
+			continue
+		}
+		credentials := providerCredentials{provider: name}
+		for _, field := range providerFields[name] {
+			value, err := getCredential(name, field)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
+			if value == "" {
+				continue nextProvider
+			}
+			switch field {
+			case "username":
+				credentials.username = value
+			case "token":
+				credentials.token = value
+			}
+		}
+		result = append(result, credentials)
+	}
+	return result, nil
 }
 
 func readCredential(input *bufio.Reader, field string) (string, error) {

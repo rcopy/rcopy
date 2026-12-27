@@ -43,21 +43,14 @@ func runWorkspace(args []string) error {
 		return fmt.Errorf("%s must be a regular file", marker)
 	}
 
-	var providers []string
-nextProvider:
-	for provider, fields := range providerFields {
-		for _, field := range fields {
-			value, err := getCredential(provider, field)
-			if err != nil {
-				return fmt.Errorf("%s: %w", provider, err)
-			}
-			if value == "" {
-				continue nextProvider
-			}
-		}
-		providers = append(providers, provider)
+	credentials, err := configuredProviders("")
+	if err != nil {
+		return err
 	}
-	slices.Sort(providers)
+	var providers []string
+	for _, credential := range credentials {
+		providers = append(providers, credential.provider)
+	}
 
 	if firstRun {
 		file, err := root.OpenFile(marker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)

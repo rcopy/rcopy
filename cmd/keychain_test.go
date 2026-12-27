@@ -171,3 +171,24 @@ func captureOutput(t *testing.T, run func() error) (string, error) {
 	}
 	return string(output), runErr
 }
+
+func TestConfiguredProvidersReadsOnlySelectedKeychainFields(t *testing.T) {
+	original := keychainGet
+	t.Cleanup(func() { keychainGet = original })
+	keychainGet = func(service, key string) (string, error) {
+		switch key {
+		case "bitbucket.username":
+			return "team", nil
+		case "bitbucket.token":
+			return "test-token", nil
+		default:
+			t.Fatalf("unexpected key %s", key)
+			return "", nil
+		}
+	}
+	got, err := configuredProviders("bitbucket")
+	want := []providerCredentials{{provider: "bitbucket", username: "team", token: "test-token"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, error %v", got, err)
+	}
+}
