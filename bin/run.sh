@@ -1,5 +1,6 @@
 #!/bin/sh
+set -eu
 
-cd "$(dirname "$0")/../cmd"
-
-go run rcopy.go $@ | tee "../log"
+export GOCACHE="${GOCACHE:-${TMPDIR:-/tmp}/rcopy-go-build-cache}"
+cd "$(dirname "$0")/.."
+exec go run ./cmd/rcopy "$@"

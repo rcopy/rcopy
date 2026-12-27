@@ -7,7 +7,7 @@ Stack: Go 1.27.5 module; YAML configuration via `gopkg.in/yaml.v2`.
 ## Commands
 - Setup: `go mod download`
 - Build: `go build ./...`
-- Run: `go run ./cmd --help` (provider credentials come from the OS keychain)
+- Run: `go run ./cmd/rcopy --help` (provider credentials come from the OS keychain)
 - Tests: `go test ./... -count=1`
 - **Full verification: `make check`**
 

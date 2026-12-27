@@ -5,5 +5,5 @@ export GOCACHE="${GOCACHE:-${TMPDIR:-/tmp}/rcopy-go-build-cache}"
 
 cd "$(dirname "$0")/.."
 
-go build -o cmd/rcopy ./cmd
+go build -o rcopy ./cmd/rcopy
 

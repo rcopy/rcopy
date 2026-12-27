@@ -35,7 +35,7 @@ run:
 
 install: build
 	mkdir -p "$(HOME)/.local/bin"
-	install -m 755 cmd/rcopy "$(HOME)/.local/bin/rcopy"
+	install -m 755 rcopy "$(HOME)/.local/bin/rcopy"
 
 check: build test
 	@echo "ALL CHECKS PASSED"

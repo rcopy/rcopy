@@ -24,7 +24,7 @@
 .config
 
 # final artifact
-/cmd/rcopy
+/rcopy
 
 # temporary logs
 log
