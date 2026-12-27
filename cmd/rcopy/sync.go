@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -17,7 +16,7 @@ func runSync(args []string) error {
 	flags := flag.NewFlagSet("sync", flag.ContinueOnError)
 	provider := providerFlag(flags)
 	config := flags.String("config", "", "source configuration file (default <provider>/config.yaml)")
-	verbose := flags.Bool("verbose", false, "show per-repository progress during a real sync only")
+	verbose := flags.Bool("verbose", false, "show detailed actions and successful completions")
 	yes := flags.Bool("yes", false, "skip confirmation")
 	dry := flags.Bool("dry-run", false, "preview offline")
 	if err := flags.Parse(args); err != nil {
@@ -59,9 +58,5 @@ func runSync(args []string) error {
 			return nil
 		}
 	}
-	progress := io.Discard
-	if *verbose {
-		progress = os.Stdout
-	}
-	return jobs.Execute(root, store, progress)
+	return jobs.Execute(root, store, os.Stdout, *verbose)
 }

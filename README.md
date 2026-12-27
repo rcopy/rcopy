@@ -156,7 +156,8 @@ rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--dry-run | [
 By default, sync reads `<provider>/config.yaml`. Use `--config` to read another
 file. Local repositories always go under `<provider>/repos/` in the workspace.
 Use `--dry-run` to preview or `--yes` to skip confirmation.
-Add `--verbose` to print each repository’s actions and final `ok` on success.
+Sync prints the action and local path as each repository starts.
+Add `--verbose` for destination actions and an `ok` line on success.
 Repositories with `destinations: []` are cloned or pulled locally without pushing.
 
 Each clone keeps `origin` for the source and [named Git remotes](docs/sync.md#git-remotes)

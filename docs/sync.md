@@ -65,7 +65,8 @@ leaves both the local Git remote and the hosted mirror in place.
 - Push to an existing destination repository without deleting or recreating it.
 - Do not delete remote repositories or local data as part of sync.
 - Preview planned repository creation and pushes before confirmation.
-- With `--verbose`, print actions and progress to stdout for one repository at a time. Write conflicts and errors to
+- Print the action and local path to stdout as each repository starts. With `--verbose`, also print
+  destination actions and an `ok` line on success. Write conflicts and errors to
   stderr. When an error causes a skip, identify the affected source, any
   affected destinations, and the reason for the skip.
 

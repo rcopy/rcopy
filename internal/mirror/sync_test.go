@@ -76,17 +76,29 @@ func TestSyncDefaultBranch(t *testing.T) {
 	}
 	source.repos["offline"] = src
 	offline := filepath.Join(base, "github/repos/offline")
-	for _, action := range []string{"clone", "pull"} {
+	for _, tc := range []struct {
+		action  string
+		verbose bool
+	}{
+		{"clone", true},
+		{"pull", true},
+		{"pull", false},
+	} {
+		action := tc.action
 		git(src, "commit", "--allow-empty", "-m", action)
 		plan, err := ReadPlan(root, "github", config)
 		if err != nil || len(plan) != 1 {
 			t.Fatalf("local plan: %v, %v", plan, err)
 		}
 		var progress strings.Builder
-		if err := plan[0].execute(root, accounts, &progress); err != nil {
+		if err := plan[0].execute(root, accounts, &progress, tc.verbose); err != nil {
 			t.Fatal(err)
 		}
-		if progress.String() != action+" github/repos/offline\nok github/repos/offline\n" {
+		want := action + " github/repos/offline\n"
+		if tc.verbose {
+			want += "ok github/repos/offline\n"
+		}
+		if progress.String() != want {
 			t.Fatal(progress.String())
 		}
 		if git(offline, "rev-parse", "HEAD") != git(src, "rev-parse", "HEAD") || git(offline, "remote") != "origin" {
@@ -96,10 +108,10 @@ func TestSyncDefaultBranch(t *testing.T) {
 	git(offline, "checkout", "-b", "work")
 	var progress strings.Builder
 	localJob := job{source: "github", name: "offline", local: "github/repos/offline", action: "pull"}
-	if err := localJob.execute(root, accounts, &progress); err == nil || strings.Contains(progress.String(), "ok ") {
+	if err := localJob.execute(root, accounts, &progress, true); err == nil || strings.Contains(progress.String(), "ok ") {
 		t.Fatalf("unexpected pull result: %v, %q", err, progress.String())
 	}
-	if err := j.execute(root, accounts, io.Discard); err != nil {
+	if err := j.execute(root, accounts, io.Discard, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := git(dst, "for-each-ref", "--format=%(refname)"); got != "refs/heads/trunk" {
@@ -117,7 +129,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 	git(src, "commit", "--allow-empty", "-m", "second")
 	j.destinations = []string{"bitbucket", "gitlab"}
 	accounts["bitbucket"] = &account{provider: mirrorProvider{}}
-	if err := j.execute(root, accounts, io.Discard); err == nil || !strings.Contains(err.Error(), "private visibility unconfirmed") {
+	if err := j.execute(root, accounts, io.Discard, false); err == nil || !strings.Contains(err.Error(), "private visibility unconfirmed") {
 		t.Fatal(err)
 	}
 	if git(local, "rev-parse", "HEAD") != localHead || git(dst, "rev-parse", "trunk") != git(src, "rev-parse", "HEAD") {
@@ -129,7 +141,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 	git(base, "init", "--bare", bb)
 	accounts["bitbucket"] = &account{repos: map[string]string{j.mirror(): bb}}
 	j.destinations = []string{"bitbucket"}
-	if err := j.execute(root, accounts, io.Discard); err != nil {
+	if err := j.execute(root, accounts, io.Discard, false); err != nil {
 		t.Fatal(err)
 	}
 	if git(local, "remote", "get-url", "gitlab") != dst || git(dst, "rev-parse", "trunk") != previous {
@@ -145,7 +157,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 		} else {
 			git(local, "config", key, other)
 		}
-		if err := j.execute(root, accounts, io.Discard); err == nil || !strings.Contains(err.Error(), "gitlab remote") {
+		if err := j.execute(root, accounts, io.Discard, false); err == nil || !strings.Contains(err.Error(), "gitlab remote") {
 			t.Fatal(err)
 		}
 		if git(local, "config", key) != other || git(dst, "rev-parse", "trunk") != previous || git(other, "for-each-ref") != "" {
@@ -157,7 +169,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 		}
 	}
 	git(local, "push", "--force", dst, "HEAD:refs/heads/trunk")
-	if err := j.execute(root, accounts, io.Discard); err == nil || !strings.Contains(err.Error(), "git push") {
+	if err := j.execute(root, accounts, io.Discard, false); err == nil || !strings.Contains(err.Error(), "git push") {
 		t.Fatal(err)
 	}
 	if git(dst, "rev-parse", "trunk") != localHead {

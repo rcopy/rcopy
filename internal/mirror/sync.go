@@ -14,7 +14,7 @@ import (
 	"github.com/rcopy/rcopy/internal/provider"
 )
 
-func (jobs Plan) Execute(root *os.Root, store keychain.Store, out io.Writer) error {
+func (jobs Plan) Execute(root *os.Root, store keychain.Store, out io.Writer, verbose bool) error {
 	accounts := map[string]*account{}
 	var failures []error
 	for _, j := range jobs {
@@ -27,7 +27,7 @@ func (jobs Plan) Execute(root *os.Root, store keychain.Store, out io.Writer) err
 				}
 			}
 		}
-		if err := j.execute(root, accounts, out); err != nil {
+		if err := j.execute(root, accounts, out, verbose); err != nil {
 			failures = append(failures, err)
 		}
 	}
@@ -88,9 +88,12 @@ func (a *account) remote(repo provider.Repo) (string, error) {
 	return u.String(), nil
 }
 
-func (j job) execute(root *os.Root, accounts map[string]*account, out io.Writer) error {
+func (j job) execute(root *os.Root, accounts map[string]*account, out io.Writer, verbose bool) error {
 	dir := filepath.Join(root.Name(), j.local)
 	fmt.Fprintln(out, j.action, j.local)
+	if !verbose {
+		out = io.Discard
+	}
 	branch, err := j.update(root, accounts[j.source])
 	if err != nil {
 		if len(j.destinations) == 0 {

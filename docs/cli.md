@@ -82,7 +82,8 @@ It cannot verify remote names, permissions, or Git history.
 
 Run `rcopy sync --provider gh` to review the plan and confirm it with `y` or `yes`.
 Use the same `--config` as in the preview. Add `--yes` for unattended runs.
-Add `--verbose` to print actions and an `ok` line for each successful repository to stdout.
+Sync prints the action and local path as each repository starts.
+Add `--verbose` for destination actions and an `ok` line on success.
 Errors go to stderr in either mode.
 Git fetches update remote-tracking branches and leave local edits alone.
 Only the source default branch is pushed. A failed push leaves other destinations
