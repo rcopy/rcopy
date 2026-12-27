@@ -2,6 +2,7 @@
 
 ## Contents
 
+- [Documentation index](docs/index.md)
 - [Overview](#overview)
 - [Setup](#setup)
 - [Commands](#commands)
@@ -55,7 +56,7 @@ repositories are preserved. No repositories are cloned or configuration files ge
 The root `.gitignore` excludes each provider’s `repos/` directory so you can track
 the configuration files in Git. Reruns append missing rules without replacing your own.
 
-See the [workspace workflow](docs/doc.md#workspace-workflow) for the directory layout.
+See the [workspace workflow](docs/workspace.md) for the directory layout.
 The current `sync` command does not use this workspace.
 
 ### `list`
@@ -84,7 +85,7 @@ repos:
   destinations: []
 ```
 
-Fill in the destinations manually for the [planned sync workflow](docs/doc.md#configuration-and-repository-selection).
+Fill in the destinations manually for the [planned sync workflow](docs/workspace.md#configuration-and-repository-selection).
 The current `sync` command cannot read this export.
 
 ### `sync`
@@ -114,7 +115,7 @@ expiration is reported as `unavailable`. Expiration is informational.
 `Token ready: YES` requires all four checks to pass. A successful login can still
 report `Token ready: NO` and exit successfully if a permission is denied or cannot
 be confirmed. The checks do not push changes, create repositories, or test SSH access.
-See [repository permission checks](docs/doc.md#repository-permission-checks) for details.
+See [repository permission checks](docs/permissions.md) for details.
 
 ### `keychain`
 

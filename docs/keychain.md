@@ -19,3 +19,5 @@ guide](https://support.atlassian.com/bitbucket-cloud/docs/using-api-tokens/) and
 permissions](https://support.atlassian.com/bitbucket-cloud/docs/api-token-permissions/). `status`
 shows whether each required field is set without displaying its value. `remove` affects only the
 selected provider.
+
+[Documentation index](index.md)
