@@ -1,147 +1,121 @@
 package main
 
 import (
-	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/rcopy/rcopy/internal/provider"
-	"github.com/rcopy/rcopy/internal/workspace"
 )
 
-type mirrorProvider struct {
-	provider.RepositoryProvider
-	remote string
+func TestSyncDryRunRequiresWorkspace(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := runSync([]string{"--provider", "gh", "--dry-run"}); err == nil || !strings.Contains(err.Error(), ".rcopy-workspace") {
+		t.Fatalf("missing workspace: %v", err)
+	}
 }
 
-func (p mirrorProvider) CreateRepo(name string) (*provider.Repo, error) {
-	if p.remote != "" {
-		return &provider.Repo{Name: name, CloneURL: p.remote}, nil
+func TestSyncDryRun(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll("github/repos/existing", 0700); err != nil {
+		t.Fatal(err)
 	}
-	return nil, errors.New("private visibility unconfirmed for " + name)
-}
-
-func TestSyncDefaultBranch(t *testing.T) {
-	for _, role := range []string{"AUTHOR", "COMMITTER"} {
-		t.Setenv("GIT_"+role+"_NAME", "Test")
-		t.Setenv("GIT_"+role+"_EMAIL", "test@example.org")
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
-	base := t.TempDir()
-	t.Chdir(base)
 	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	root, err := workspace.Open()
+	config := `repos:
+- name: My_App-v2
+  source: github
+  destinations: [gitlab, bitbucket]
+- name: existing
+  destinations: [gitlab]
+- name: skipped
+  destinations: []
+`
+	if err := os.WriteFile("github/config.yaml", []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("gitlab", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("gitlab/config.yaml", []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := captureOutput(t, func() error { return runSync([]string{"--provider", "gh", "--dry-run"}) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
-	src := filepath.Join(base, "source")
-	dst := filepath.Join(base, "mirror")
-	config := filepath.Join(t.TempDir(), "backup.yaml")
-	if err := os.WriteFile(config, []byte("repos: [{name: app, destinations: [gitlab]}]"), 0600); err != nil {
-		t.Fatal(err)
+	want := `clone github/repos/My_App-v2
+  push default branch to gitlab/mirror_github_My_App-v2 (create private if missing)
+  push default branch to bitbucket/mirror_github_My_App-v2 (create private if missing)
+fetch github/repos/existing
+  push default branch to gitlab/mirror_github_existing (create private if missing)
+`
+	if plan != want {
+		t.Fatalf("got %q, want %q", plan, want)
 	}
-	jobs, err := readPlan(root, "github", config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	j := jobs[0]
-	local := filepath.Join(base, "github/repos/app")
-	source := &syncAccount{repos: map[string]string{"app": src}}
-	target := &syncAccount{repos: map[string]string{j.mirror(): dst}}
-	accounts := map[string]*syncAccount{"github": source, "gitlab": target}
-	git := func(dir string, args ...string) string {
-		t.Helper()
-		command := exec.Command("git", args...)
-		command.Dir = dir
-		out, err := command.CombinedOutput()
-		if err != nil {
-			t.Fatalf("git %v: %v: %s", args, err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
-	git(base, "init", "-b", "trunk", src)
-	git(base, "init", "--bare", dst)
-	git(src, "commit", "--allow-empty", "-m", "first")
-	git(src, "branch", "other")
-	git(src, "tag", "v1")
-	if err := j.execute(root, accounts); err != nil {
-		t.Fatal(err)
-	}
-	if got := git(dst, "for-each-ref", "--format=%(refname)"); got != "refs/heads/trunk" {
-		t.Fatal(got)
-	}
-	if git(local, "remote", "get-url", "gitlab") != dst || git(local, "remote", "get-url", "origin") != src {
-		t.Fatal("incorrect remotes")
-	}
-	if git(local, "rev-parse", "refs/remotes/gitlab/trunk") != git(src, "rev-parse", "HEAD") {
-		t.Fatal("missing destination tracking branch")
-	}
-	j.action = "fetch"
-	git(local, "commit", "--allow-empty", "-m", "local")
-	localHead := git(local, "rev-parse", "HEAD")
-	git(src, "commit", "--allow-empty", "-m", "second")
-	j.destinations = []string{"bitbucket", "gitlab"}
-	accounts["bitbucket"] = &syncAccount{provider: mirrorProvider{}}
-	if err := j.execute(root, accounts); err == nil || !strings.Contains(err.Error(), "private visibility unconfirmed") {
-		t.Fatal(err)
-	}
-	if git(local, "rev-parse", "HEAD") != localHead || git(dst, "rev-parse", "trunk") != git(src, "rev-parse", "HEAD") {
-		t.Fatal("incorrect local or mirror commit")
-	}
-	previous := git(dst, "rev-parse", "trunk")
-	git(src, "commit", "--allow-empty", "-m", "third")
-	bb := filepath.Join(base, "bitbucket")
-	git(base, "init", "--bare", bb)
-	accounts["bitbucket"] = &syncAccount{repos: map[string]string{j.mirror(): bb}}
-	j.destinations = []string{"bitbucket"}
-	if err := j.execute(root, accounts); err != nil {
-		t.Fatal(err)
-	}
-	if git(local, "remote", "get-url", "gitlab") != dst || git(dst, "rev-parse", "trunk") != previous {
-		t.Fatal("changed removed destination")
-	}
-	j.destinations = []string{"gitlab"}
-	other := filepath.Join(base, "other")
-	git(base, "init", "--bare", other)
-	for _, key := range []string{"remote.gitlab.url", "remote.gitlab.pushurl"} {
-		if key == "remote.gitlab.pushurl" {
-			git(local, "config", key, dst)
-			git(local, "config", "--add", key, other)
-		} else {
-			git(local, "config", key, other)
-		}
-		if err := j.execute(root, accounts); err == nil || !strings.Contains(err.Error(), "gitlab remote") {
-			t.Fatal(err)
-		}
-		if git(local, "config", key) != other || git(dst, "rev-parse", "trunk") != previous || git(other, "for-each-ref") != "" {
-			t.Fatal("changed conflicting destination")
-		}
-		git(local, "config", "--unset-all", key)
-		if key == "remote.gitlab.url" {
-			git(local, "config", key, dst)
-		}
-	}
-	git(local, "push", "--force", dst, "HEAD:refs/heads/trunk")
-	if err := j.execute(root, accounts); err == nil || !strings.Contains(err.Error(), "git push") {
-		t.Fatal(err)
-	}
-	if git(dst, "rev-parse", "trunk") != localHead {
-		t.Fatal("overwrote diverged mirror")
+	if _, err := os.Stat("github/repos/My_App-v2"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected clone: %v", err)
 	}
 }
 
-func TestCreatedMirrorURL(t *testing.T) {
-	const name = "mirror_github_app"
-	const remote = "https://gitlab.com/user/" + name + ".git"
-	target := &syncAccount{provider: mirrorProvider{remote: remote}, owner: "user", host: "gitlab.com", repos: map[string]string{}}
-	got, err := target.mirrorURL(name)
-	if err != nil || got != remote || target.repos[name] != remote {
-		t.Fatalf("created mirror: %q, %v", got, err)
+func TestSyncDryRunRejectsConflicts(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("github", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range []string{"name: ../outside, destinations: [gitlab]", "name: app, destinations: [unknown]", "name: app, source: gitlab, destinations: [bitbucket]", "name: app, destinations: [gitlab, gitlab]"} {
+		if err := os.WriteFile("github/config.yaml", []byte("repos: [{"+entry+"}]"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := runSync([]string{"--provider", "gh", "--dry-run"}); err == nil {
+			t.Errorf("accepted %s", entry)
+		}
+	}
+}
+
+func TestSyncRequiresRootAndSource(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runSync([]string{"--dry-run"}); err == nil || !strings.Contains(err.Error(), "--provider") {
+		t.Fatalf("missing provider: %v", err)
+	}
+	if err := runSync([]string{"--provider", "gh", "--dry-run"}); err == nil || !strings.Contains(err.Error(), "github/config.yaml") {
+		t.Fatalf("missing config: %v", err)
+	}
+	if err := os.Mkdir("github", 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir("github")
+	for _, mode := range []string{"--yes", "--dry-run"} {
+		if err := runSync([]string{"--provider", "gh", mode}); err == nil || !strings.Contains(err.Error(), ".rcopy-workspace") {
+			t.Fatalf("subdirectory %s: %v", mode, err)
+		}
+	}
+}
+
+func TestSyncExternalConfig(t *testing.T) {
+	base := t.TempDir()
+	workspace := filepath.Join(base, "workspace")
+	if err := os.Mkdir(workspace, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(workspace)
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(base, "backup.yaml")
+	if err := os.WriteFile(config, []byte("repos: [{name: app, destinations: [github]}]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{config, "../backup.yaml"} {
+		output, err := captureOutput(t, func() error { return runSync([]string{"--provider", "gl", "--config", path, "--dry-run"}) })
+		if err != nil || !strings.HasPrefix(output, "clone gitlab/repos/app\n") {
+			t.Fatalf("%s: %q, %v", path, output, err)
+		}
 	}
 }

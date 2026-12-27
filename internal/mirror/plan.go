@@ -1,4 +1,4 @@
-package main
+package mirror
 
 import (
 	"errors"
@@ -11,14 +11,16 @@ import (
 	"github.com/rcopy/rcopy/internal/workspace"
 )
 
-type syncJob struct {
+type Plan []job
+
+type job struct {
 	source, name, local, action string
 	destinations                []string
 }
 
-func (j syncJob) mirror() string { return "mirror_" + j.source + "_" + j.name }
+func (j job) mirror() string { return "mirror_" + j.source + "_" + j.name }
 
-func preview(jobs []syncJob) string {
+func (jobs Plan) Preview() string {
 	if len(jobs) == 0 {
 		return "No repositories selected.\n"
 	}
@@ -32,13 +34,13 @@ func preview(jobs []syncJob) string {
 	return plan.String()
 }
 
-func readPlan(root *os.Root, source, filename string) ([]syncJob, error) {
+func ReadPlan(root *os.Root, source, filename string) (Plan, error) {
 	config, err := workspace.ReadConfig(root, source, filename)
 	if err != nil {
 		return nil, err
 	}
 	filename = config.Filename
-	var jobs []syncJob
+	var jobs Plan
 	targets := map[string]bool{}
 	seen := map[string]bool{}
 	for _, repo := range config.Repos {
@@ -66,7 +68,7 @@ func readPlan(root *os.Root, source, filename string) ([]syncJob, error) {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
-		job := syncJob{source, repo.Name, local, action, repo.Destinations}
+		job := job{source, repo.Name, local, action, repo.Destinations}
 		for _, dest := range repo.Destinations {
 			if _, ok := keychain.Fields[dest]; !ok {
 				return nil, fmt.Errorf("%s: unknown destination %q for %q", filename, dest, repo.Name)
