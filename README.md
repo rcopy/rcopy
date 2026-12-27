@@ -91,7 +91,12 @@ repos:
   destinations: []
 ```
 
-Fill in the destinations manually for the [planned sync workflow](docs/workspace.md#configuration-and-repository-selection).
+Fill in the destinations manually in the [workspace configuration](docs/workspace.md#configuration-and-repository-selection).
+
+### `plan`
+
+Run `rcopy plan --dry-run` inside the workspace for an [offline preview](docs/cli.md#preview-synchronization).
+Execution is not implemented.
 
 ### `auth`
 

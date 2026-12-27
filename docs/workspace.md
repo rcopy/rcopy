@@ -1,7 +1,7 @@
 # Workspace workflow
 
-`rcopy workspace init` creates the directory layout. Workspace discovery and
-[workspace-based synchronization](sync.md) are planned.
+`rcopy workspace init` creates the directory layout. `rcopy plan --dry-run` previews
+[synchronization](sync.md) from the workspace root or any subdirectory.
 
 ## Initialize the current directory
 
@@ -66,9 +66,8 @@ rcopy list --provider gh --output github/config.yaml
 ```
 
 Edit `github/config.yaml` to choose destinations for each repository. The directory
-name supplies the source provider, so workspace entries omit `source`. The current
-standalone exporter includes `source`. Omit that field when preparing the planned
-workspace format. Each repository starts with `destinations: []`. An empty list
+name supplies the source provider, so `source` is optional.
+If present, it must match the directory name. Each repository starts with `destinations: []`. An empty list
 skips both cloning and synchronization.
 
 ```yaml

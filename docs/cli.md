@@ -50,4 +50,16 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--outp
   file includes all configured providers. An empty listing produces `repos: []`.
   Existing files are preserved and cause an error. `--format` controls stdout only.
 
+## Preview synchronization
+
+Run `rcopy plan --dry-run` anywhere inside a [workspace](workspace.md). It reads
+each provider’s `config.yaml` under the nearest `.rcopy-workspace` marker and
+skips repositories with no destinations. It shows a clone for a missing local
+directory or a fetch for an existing directory, followed by each default branch push.
+
+The preview runs offline without credentials or writes. It assumes existing
+directories are clones and shows private mirror creation as conditional.
+It cannot verify remote names, permissions, or Git history.
+Running `rcopy plan` without `--dry-run` returns a “not implemented” error.
+
 [Documentation index](index.md)
