@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 )
 
 func authGet(endpoint string, headers http.Header, result any) (http.Header, error) {
@@ -58,4 +59,21 @@ func printPermissions(list, read, write, create permission) {
 	printCheck("Create repository", create)
 	fmt.Println()
 	fmt.Println("Token ready:", ready)
+}
+
+func tokenExpiration(value, layout string, now time.Time) string {
+	expires, err := time.Parse(layout, value)
+	if err != nil {
+		return "unavailable"
+	}
+	date := expires.Format(time.DateOnly)
+	if !expires.After(now) {
+		return date + " (expired)"
+	}
+	today := now.UTC().Truncate(24 * time.Hour)
+	days := int(expires.Sub(today) / (24 * time.Hour))
+	if days == 1 {
+		return date + " (1 day remaining)"
+	}
+	return fmt.Sprintf("%s (%d days remaining)", date, days)
 }

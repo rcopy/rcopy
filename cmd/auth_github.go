@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func githubGet(token, path string, result any) (http.Header, error) {
@@ -26,6 +27,7 @@ func loginGitHub(token string) error {
 	if scopes != "" {
 		fmt.Println("Granted scopes:", scopes)
 	}
+	fmt.Println("Token expires:", tokenExpiration(headers.Get("GitHub-Authentication-Token-Expiration"), time.DateTime+" UTC", time.Now()))
 	listScope, readScope, writeScope, createScope := "repo", "repo", "repo", "repo"
 	if strings.HasPrefix(token, "github_pat_") {
 		listScope, readScope, writeScope, createScope = "Metadata (read)", "Contents (read)", "Contents (write)", "Repository creation (write)"

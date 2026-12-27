@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 type authTransport func(*http.Request) (*http.Response, error)
@@ -51,6 +52,9 @@ func TestGitHubLoginPermissions(t *testing.T) {
 				switch r.URL.Path {
 				case "/user":
 					status = tc.userStatus
+					if tc.name == "classic" {
+						h.Set("GitHub-Authentication-Token-Expiration", "2030-05-01 18:30:00 UTC")
+					}
 					if tc.scopes != "" {
 						h.Set("X-OAuth-Scopes", tc.scopes)
 					}
@@ -73,6 +77,13 @@ func TestGitHubLoginPermissions(t *testing.T) {
 			}
 			if err != nil || (tc.scopes != "" && !strings.Contains(out, "Granted scopes: "+tc.scopes)) || strings.Contains(out, token) {
 				t.Fatalf("%v %q", err, out)
+			}
+			want := "Token expires: unavailable"
+			if tc.name == "classic" {
+				want = "Granted scopes: read:user, repo\nToken expires: 2030-05-01 ("
+			}
+			if !strings.Contains(out, want) {
+				t.Error(out)
 			}
 			checkReport(t, out, "GitHub", tc.list, tc.read, tc.write, tc.create, tc.ready)
 			if tc.name == "fine grained" && !strings.Contains(out, "Repository creation (write)") {
@@ -261,5 +272,21 @@ func TestGitLabLoginPermissions(t *testing.T) {
 				t.Error(out)
 			}
 		})
+	}
+}
+
+func TestTokenExpiration(t *testing.T) {
+	now := time.Date(2028, 2, 28, 23, 59, 0, 0, time.UTC)
+	for _, tc := range []struct{ value, want string }{
+		{"2028-03-01 00:01:00 UTC", "2028-03-01 (2 days remaining)"},
+		{"2028-02-29 12:00:00 UTC", "2028-02-29 (1 day remaining)"},
+		{"2028-02-28 23:59:59 UTC", "2028-02-28 (0 days remaining)"},
+		{"2028-02-27 12:00:00 UTC", "2028-02-27 (expired)"},
+		{"invalid", "unavailable"},
+		{"", "unavailable"},
+	} {
+		if got := tokenExpiration(tc.value, time.DateTime+" UTC", now); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.value, got, tc.want)
+		}
 	}
 }
