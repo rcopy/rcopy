@@ -22,7 +22,11 @@ func TestGitLabGetReposFetchesAllPages(t *testing.T) {
 		body := `[ {"name":"second","http_url_to_repo":"https://gitlab.com/me/second.git"} ]`
 		header := http.Header{}
 		if page == "1" {
-			body = `[ {"name":"first","http_url_to_repo":"https://gitlab.com/me/first.git"} ]`
+			body = `[
+				{"name":"pending","marked_for_deletion_on":"2030-01-01"},
+				{"name":"legacy","marked_for_deletion_at":"2030-01-01"},
+				{"name":"first","archived":true,"marked_for_deletion_on":null,"http_url_to_repo":"https://gitlab.com/me/first.git"}
+			]`
 			header.Set("X-Next-Page", "2")
 		} else if page != "2" {
 			t.Errorf("unexpected page = %q", page)

@@ -51,7 +51,7 @@ func loginGitLab(token string) error {
 	}
 	list := ""
 	read, write := "no personal repository to check", "no personal repository to check"
-	if err := get("/projects?membership=true&owned=true&archived=false&order_by=last_activity_at&per_page=100", &projects); err != nil {
+	if err := get("/projects?membership=true&owned=true&active=true&order_by=last_activity_at&per_page=100", &projects); err != nil {
 		list = err.Error()
 		read, write = "repository list unavailable", "repository list unavailable"
 	} else {

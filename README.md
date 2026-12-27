@@ -69,6 +69,11 @@ no providers are available, the command reports how to set credentials. Listing
 works from any directory without a workspace or local configuration. Clone URLs
 use HTTPS.
 
+For GitLab, `list` includes projects where you are a member, including archived
+projects. It skips any project whose [GitLab API response](https://docs.gitlab.com/api/projects/#list-all-projects)
+contains a deletion date in `marked_for_deletion_on` or the deprecated
+`marked_for_deletion_at`. This filter applies to text, JSON, and YAML output.
+
 The default output is a table. `--format json` prints an array of objects with
 `provider`, `name`, and `clone_url` fields.
 
@@ -97,6 +102,9 @@ rcopy auth login --provider <github|gitlab|bitbucket>
 Authenticates with the stored credentials and reports granted scopes when available,
 token expiration, and repository list, read, write, and creation checks. Bitbucket
 expiration is reported as `unavailable`. Expiration is informational.
+
+For GitLab, `auth login` uses `active=true` to skip both archived projects and
+projects scheduled for deletion when selecting a repository for permission checks.
 
 `Token ready: YES` requires all four checks to pass. A successful login can still
 report `Token ready: NO` and exit successfully if a permission is denied or cannot

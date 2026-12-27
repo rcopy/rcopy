@@ -243,7 +243,7 @@ func TestGitLabLoginPermissions(t *testing.T) {
 						status = 403
 					}
 				case "/api/v4/projects":
-					if r.URL.Query().Get("membership") != "true" {
+					if r.URL.Query().Get("active") != "true" || r.URL.Query().Get("membership") != "true" {
 						t.Fatal(r.URL)
 					}
 					body = `[{"id":42,"path_with_namespace":"me/demo","default_branch":"dev/main","namespace":{"kind":"user"}}]`

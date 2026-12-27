@@ -20,10 +20,12 @@ type GitLab struct {
 }
 
 type glRepo struct {
-	Visibility string `json:"visibility"`
-	Name       string `json:"name"`
-	HttpURL    string `json:"http_url_to_repo"`
-	SshURL     string `json:"ssh_url_to_repo"`
+	MarkedForDeletionOn string `json:"marked_for_deletion_on"`
+	MarkedForDeletionAt string `json:"marked_for_deletion_at"`
+	Visibility          string `json:"visibility"`
+	Name                string `json:"name"`
+	HttpURL             string `json:"http_url_to_repo"`
+	SshURL              string `json:"ssh_url_to_repo"`
 }
 
 type glReq struct {
@@ -205,10 +207,13 @@ func (gl *GitLab) RemoteURL(name string) string {
 }
 
 func convertGitLabRepos(gitlabRepos []glRepo, prototype string) []Repo {
-	result := make([]Repo, len(gitlabRepos))
+	result := make([]Repo, 0, len(gitlabRepos))
 
-	for i, glRepo := range gitlabRepos {
-		result[i] = *convertGitLabRepo(glRepo, prototype)
+	for _, repo := range gitlabRepos {
+		if repo.MarkedForDeletionOn != "" || repo.MarkedForDeletionAt != "" {
+			continue
+		}
+		result = append(result, *convertGitLabRepo(repo, prototype))
 	}
 
 	return result
