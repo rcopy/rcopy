@@ -40,7 +40,7 @@ func TestSyncDryRun(t *testing.T) {
 	if err := os.WriteFile("gitlab/config.yaml", []byte("invalid"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := captureOutput(t, func() error { return runSync([]string{"--provider", "gh", "--verbose", "--dry-run"}) })
+	plan, err := captureOutput(t, func() error { return runSync([]string{"--provider", "gh", "--dry-run"}) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestSyncRequiresRootAndSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir("github")
-	for _, mode := range []string{"--yes", "--dry-run"} {
+	for _, mode := range []string{"--yes", "--dry-run", "--verbose"} {
 		if err := runSync([]string{"--provider", "gh", mode}); err == nil || !strings.Contains(err.Error(), ".rcopy-workspace") {
 			t.Fatalf("subdirectory %s: %v", mode, err)
 		}
@@ -118,5 +118,12 @@ func TestSyncExternalConfig(t *testing.T) {
 		if err != nil || !strings.HasPrefix(output, "clone gitlab/repos/app\n") {
 			t.Fatalf("%s: %q, %v", path, output, err)
 		}
+	}
+}
+
+func TestSyncRejectsVerboseDryRun(t *testing.T) {
+	err := runSync([]string{"--provider", "gh", "--dry-run", "--verbose"})
+	if err == nil || !strings.Contains(err.Error(), "--verbose cannot be used with --dry-run") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }

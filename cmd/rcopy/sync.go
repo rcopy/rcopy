@@ -17,7 +17,7 @@ func runSync(args []string) error {
 	flags := flag.NewFlagSet("sync", flag.ContinueOnError)
 	provider := providerFlag(flags)
 	config := flags.String("config", "", "source configuration file (default <provider>/config.yaml)")
-	verbose := flags.Bool("verbose", false, "show actions and progress for each repository")
+	verbose := flags.Bool("verbose", false, "show per-repository progress during a real sync only")
 	yes := flags.Bool("yes", false, "skip confirmation")
 	dry := flags.Bool("dry-run", false, "preview offline")
 	if err := flags.Parse(args); err != nil {
@@ -26,8 +26,11 @@ func runSync(args []string) error {
 	if *provider == "" {
 		return errors.New("sync requires --provider <github|gitlab|bitbucket>")
 	}
+	if *dry && *verbose {
+		return errors.New("--verbose cannot be used with --dry-run")
+	}
 	if flags.NArg() != 0 || (*yes && *dry) {
-		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run] [--verbose]")
+		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--dry-run | [--yes] [--verbose]]")
 	}
 	root, err := workspace.Open()
 	if err != nil {

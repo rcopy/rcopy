@@ -150,7 +150,7 @@ Run from the workspace root. `--provider` selects one source and is required eve
 for an [offline preview](docs/cli.md#preview-synchronization).
 
 ```text
-rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run] [--verbose]
+rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--dry-run | [--yes] [--verbose]]
 ```
 
 By default, sync reads `<provider>/config.yaml`. Use `--config` to read another
