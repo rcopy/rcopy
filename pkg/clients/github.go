@@ -19,6 +19,7 @@ type GitHub struct {
 }
 
 type ghRepo struct {
+	Private bool   `json:"private"`
 	Name    string `json:"name"`
 	HttpURL string `json:"clone_url"`
 	SshURL  string `json:"ssh_url"`
@@ -119,6 +120,7 @@ func (gh *GitHub) CreateRepo(name string) (*Repo, error) {
 		Method: "POST",
 		URL:    url,
 		Header: map[string][]string{
+			"Content-Type":  {"application/json"},
 			"Authorization": {fmt.Sprintf("token %v", gh.Token)},
 			"Accept":        {"application/vnd.github.v3+json"},
 		},
@@ -144,6 +146,10 @@ func (gh *GitHub) CreateRepo(name string) (*Repo, error) {
 	err = json.Unmarshal(byteArray, &repos)
 	if err != nil {
 		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+	}
+
+	if !repos.Private {
+		return nil, fmt.Errorf("provider did not confirm private visibility for repository %q", name)
 	}
 
 	return convertGitHubRepo(repos, gh.Prototype), nil

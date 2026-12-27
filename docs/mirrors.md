@@ -38,4 +38,19 @@ report the conflict before writing to that path.
 The `mirror_` prefix describes the repository's purpose. The first iteration
 copies only the source's default branch.
 
+## Mirror visibility
+
+Every new mirror must be private, even when the source is public. The provider
+clients request private visibility and check the creation response.
+
+| Destination | Required visibility |
+| --- | --- |
+| GitHub | `private: true` |
+| GitLab | `visibility: "private"` |
+| Bitbucket Cloud | `is_private: true` |
+
+If the provider omits visibility or reports another value, creation returns an
+error. The remote repository may already exist. Stop before pushing any content
+and report the destination for inspection.
+
 [Documentation index](index.md)

@@ -20,9 +20,10 @@ type GitLab struct {
 }
 
 type glRepo struct {
-	Name    string `json:"name"`
-	HttpURL string `json:"http_url_to_repo"`
-	SshURL  string `json:"ssh_url_to_repo"`
+	Visibility string `json:"visibility"`
+	Name       string `json:"name"`
+	HttpURL    string `json:"http_url_to_repo"`
+	SshURL     string `json:"ssh_url_to_repo"`
 }
 
 type glReq struct {
@@ -149,6 +150,10 @@ func (gl *GitLab) CreateRepo(name string) (*Repo, error) {
 	err = json.Unmarshal(byteArray, &repo)
 	if err != nil {
 		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+	}
+
+	if repo.Visibility != "private" {
+		return nil, fmt.Errorf("provider did not confirm private visibility for repository %q", name)
 	}
 
 	return convertGitLabRepo(repo, gl.Prototype), nil

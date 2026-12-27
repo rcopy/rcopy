@@ -24,8 +24,9 @@ type bbRepo struct {
 }
 
 type value struct {
-	Name  string `json:"name"`
-	Links Links  `json:"links"`
+	IsPrivate bool   `json:"is_private"`
+	Name      string `json:"name"`
+	Links     Links  `json:"links"`
 }
 
 type Links struct {
@@ -154,6 +155,10 @@ func (bb *BitBucket) CreateRepo(name string) (*Repo, error) {
 	err = json.Unmarshal(byteArray, &repo)
 	if err != nil {
 		return nil, fmt.Errorf("cannot unmarshal: '%v', with error: '%v'", string(byteArray), err)
+	}
+
+	if !repo.IsPrivate {
+		return nil, fmt.Errorf("provider did not confirm private visibility for repository %q", name)
 	}
 
 	return convertBBRepo(repo, bb.Prototype), nil

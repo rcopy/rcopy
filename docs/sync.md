@@ -27,7 +27,7 @@ the failure and preserve the local copy and remote mirrors.
 ## First-iteration sync behavior
 
 - Copy the source repository's default branch to each destination.
-- Create a missing destination repository as private.
+- Create every missing destination as a [private mirror](mirrors.md#mirror-visibility), even for a public source. Confirm private visibility before pushing.
 - Push to an existing destination repository without deleting or recreating it.
 - Do not delete remote repositories or local data as part of sync.
 - Show planned repository creation and pushes before execution.
