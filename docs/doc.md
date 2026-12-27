@@ -1,4 +1,4 @@
-# Initial product plan
+# rcopy documentation
 
 ## Goal
 
