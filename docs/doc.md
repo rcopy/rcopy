@@ -10,8 +10,8 @@ The first iteration supports personal accounts only. Organization and group repo
 
 Build the CLI as the primary interface. Keep its commands usable in scripts and CI. A TUI can be added later as a guided interface over the same plan and sync operations.
 
-The [workspace workflow](#workspace-workflow) describes the planned commands and
-storage layout. See the [README](../README.md#commands) for current CLI behavior.
+The [workspace workflow](#workspace-workflow) describes initialization and the planned
+sync workflow. See the [README](../README.md#commands) for current CLI behavior.
 
 ## CLI commands and subcommands
 
@@ -153,8 +153,9 @@ rcopy sync [--yes]
 
 ## Workspace workflow
 
-This workflow is planned. The current CLI does not implement `workspace init` or
-workspace discovery. The current `sync` command cannot read workspace configurations.
+`rcopy workspace init` creates the directory layout. Workspace discovery and
+workspace-based synchronization are planned. The current `sync` command cannot
+read workspace configurations.
 
 ### Initialize the current directory
 
@@ -229,7 +230,7 @@ repos:
 Repeat the export for other source providers as needed. A provider directory alone
 does not select any repositories or make that provider a destination.
 
-### Preview and synchronize
+### Preview and synchronize (planned)
 
 Run `rcopy plan` or `rcopy sync` from the root or any subdirectory. Find the nearest
 `.rcopy-workspace` by walking up from the current directory. Resolve workspace

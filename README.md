@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [Setup](#setup)
 - [Commands](#commands)
+  - [`workspace init`](#workspace-init)
   - [`list`](#list)
   - [`plan`](#plan)
   - [`sync`](#sync)
@@ -35,6 +36,22 @@ used as the workspace slug. See [Keychain](docs/keychain.md) for credential requ
 Run `rcopy --help` to print the command summary. Wherever `--provider` is accepted,
 matching ignores case and accepts letters in order if they uniquely identify a provider.
 For example, `GH`, `gl`, and `bb` work. `git` is ambiguous and returns an unknown provider error.
+
+### `workspace init`
+
+```sh
+mkdir -p ~/repositories
+cd ~/repositories
+rcopy workspace init
+```
+
+Creates an empty `.rcopy-workspace` marker in the current directory. For each provider
+with all required fields in the OS keychain, it creates `<provider>/repos/`. Run it
+again after adding credentials to create missing directories. Existing files and
+repositories are preserved. No repositories are cloned or configuration files generated.
+
+See the [workspace workflow](docs/doc.md#workspace-workflow) for the directory layout.
+The current `sync` command does not use this workspace.
 
 ### `list`
 

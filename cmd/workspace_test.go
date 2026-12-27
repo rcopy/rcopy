@@ -1,0 +1,115 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"testing"
+
+	"github.com/zalando/go-keyring"
+)
+
+func TestWorkspaceInit(t *testing.T) {
+	t.Chdir(t.TempDir())
+	credentials := map[string]string{}
+	original := keychainGet
+	t.Cleanup(func() { keychainGet = original })
+	keychainGet = func(service, key string) (string, error) {
+		if service != keychainService {
+			t.Fatal(service)
+		}
+		if value, ok := credentials[key]; ok {
+			return value, nil
+		}
+		return "", keyring.ErrNotFound
+	}
+	initWorkspace := func() {
+		t.Helper()
+		if err := runWorkspace([]string{"init"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initWorkspace()
+	entries, err := os.ReadDir(".")
+	if err != nil || len(entries) != 1 || entries[0].Name() != ".rcopy-workspace" {
+		t.Fatalf("entries %v, error %v", entries, err)
+	}
+	if data, err := os.ReadFile(".rcopy-workspace"); err != nil || len(data) != 0 {
+		t.Fatalf("expected empty marker: %v", err)
+	}
+
+	credentials["github.token"] = "token"
+	credentials["gitlab.token"] = "token"
+	credentials["bitbucket.token"] = "token"
+	initWorkspace()
+	if _, err := os.Stat("bitbucket"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("incomplete credentials: %v", err)
+	}
+	for _, name := range []string{"github/config.yaml", "github/repos/local", "unrelated"} {
+		if err := os.WriteFile(name, []byte("existing"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	delete(credentials, "github.token")
+	credentials["bitbucket.username"] = "team"
+	initWorkspace()
+	initWorkspace()
+	for _, name := range []string{"github/repos", "gitlab/repos", "bitbucket/repos"} {
+		if info, err := os.Stat(name); err != nil || !info.IsDir() {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"github/config.yaml", "github/repos/local", "unrelated"} {
+		if data, err := os.ReadFile(name); err != nil || string(data) != "existing" {
+			t.Fatalf("%s changed: %v", name, err)
+		}
+	}
+	if _, err := os.Stat("gitlab/config.yaml"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("unexpected config: %v", err)
+	}
+}
+
+func TestWorkspaceRejectsInvalidArguments(t *testing.T) {
+	for _, args := range [][]string{nil, {"unknown"}, {"init", "other"}} {
+		if err := runWorkspace(args); err == nil {
+			t.Errorf("accepted %v", args)
+		}
+	}
+}
+
+func TestWorkspaceInitErrors(t *testing.T) {
+	t.Chdir(t.TempDir())
+	original := keychainGet
+	t.Cleanup(func() { keychainGet = original })
+	locked := errors.New("keychain locked")
+	keychainGet = func(string, string) (string, error) { return "", locked }
+	if err := runWorkspace([]string{"init"}); !errors.Is(err, locked) {
+		t.Fatalf("expected keychain error, got %v", err)
+	}
+	keychainGet = func(string, string) (string, error) { return "value", nil }
+	outside := t.TempDir()
+	if err := os.Symlink(outside, "github"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runWorkspace([]string{"init"}); err == nil {
+		t.Fatal("accepted external provider directory")
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
+		t.Fatalf("outside workspace: %v %v", entries, err)
+	}
+}
+
+func TestWorkspaceInitPreservesConflictingMarkerDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	original := keychainGet
+	t.Cleanup(func() { keychainGet = original })
+	keychainGet = func(string, string) (string, error) { return "", keyring.ErrNotFound }
+	if err := os.Mkdir(".rcopy-workspace", 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := runWorkspace([]string{"init"}); err == nil {
+		t.Fatal("accepted directory as marker")
+	}
+	if info, err := os.Stat(".rcopy-workspace"); err != nil || !info.IsDir() {
+		t.Fatalf("marker directory changed: %v", err)
+	}
+}

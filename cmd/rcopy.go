@@ -34,6 +34,13 @@ func main() {
 		}
 		return
 	}
+	if os.Args[1] == "workspace" {
+		if err := runWorkspace(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if os.Args[1] == "auth" {
 		if err := runAuth(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -53,7 +60,7 @@ func main() {
 		return
 	}
 	if os.Args[1] != "sync" {
-		fmt.Fprintf(os.Stderr, "unknown command %q; use list, plan, sync, auth, or keychain\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, plan, sync, auth, or keychain\n", os.Args[1])
 		os.Exit(2)
 	}
 	runSync()
@@ -455,6 +462,7 @@ Usage:
   rcopy <command> [options]
 
 Commands:
+  workspace init                            Initialize the current directory for providers with stored credentials
   list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
                                             List repositories and optionally export a YAML sync configuration
   plan                                      Show planned repository changes
