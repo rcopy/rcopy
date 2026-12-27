@@ -36,7 +36,6 @@ storage details do not become part of the sync configuration.
 
 ```text
 rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
-rcopy sync [--yes]
 ```
 
 - `list` shows repositories from configured providers. With `--provider`, it shows repositories
@@ -48,8 +47,5 @@ rcopy sync [--yes]
   and `destinations: []`. Fill in the destinations manually. Without `--provider`, the
   file includes all configured providers. An empty listing produces `repos: []`.
   Existing files are preserved and cause an error. `--format` controls stdout only.
-- The [current `sync`](../README.md#sync) runs without confirmation. It accepts `--yes` and rejects
-  unsupported arguments before making changes. The [workspace workflow](sync.md)
-  describes the planned preview and confirmation behavior.
 
 [Documentation index](index.md)

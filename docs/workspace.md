@@ -1,8 +1,7 @@
 # Workspace workflow
 
 `rcopy workspace init` creates the directory layout. Workspace discovery and
-[workspace-based synchronization](sync.md) are planned. The current `sync` command cannot
-read workspace configurations.
+[workspace-based synchronization](sync.md) are planned.
 
 ## Initialize the current directory
 

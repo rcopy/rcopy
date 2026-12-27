@@ -1,7 +1,6 @@
 # Planned workspace synchronization
 
-This page describes the upcoming workflow. Read the [current sync warning](../README.md#sync)
-before running `rcopy sync`. The current command does not support dry runs or workspace discovery.
+The CLI does not currently implement `sync`. This page describes the planned workflow.
 
 ## Preview and execution
 

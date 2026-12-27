@@ -8,7 +8,6 @@
 - [Commands](#commands)
   - [`workspace init`](#workspace-init)
   - [`list`](#list)
-  - [`sync`](#sync)
   - [`auth`](#auth)
   - [`keychain`](#keychain)
 - [Installation](#installation)
@@ -16,8 +15,8 @@
 
 ## Overview
 
-Use `rcopy` to check credentials, list repositories, and copy repositories between
-GitHub, GitLab, and Bitbucket Cloud. See the [sync warning](#sync) before copying repositories.
+Use `rcopy` to check credentials, list repositories, and prepare workspaces for
+GitHub, GitLab, and Bitbucket Cloud. Workspace [synchronization](docs/sync.md) is planned.
 
 ## Setup
 
@@ -57,7 +56,6 @@ The root `.gitignore` excludes each provider’s `repos/` directory so you can t
 the configuration files in Git. Reruns append missing rules without replacing your own.
 
 See the [workspace workflow](docs/workspace.md) for the directory layout.
-The current `sync` command does not use this workspace.
 
 ### `list`
 
@@ -86,21 +84,6 @@ repos:
 ```
 
 Fill in the destinations manually for the [planned sync workflow](docs/workspace.md#configuration-and-repository-selection).
-The current `sync` command cannot read this export.
-
-### `sync`
-
-```text
-rcopy sync
-```
-
-**Warning:** The current `sync` command clears its local storage directory without
-confirmation and can delete and recreate existing destination repositories.
-The optional `--yes` flag has no effect on this behavior. Unsupported arguments,
-including `--dry-run`, cause an error before synchronization starts.
-
-This legacy command pushes `master` over SSH to same-name repositories on every
-other configured provider. It does not use the destinations from `list --output`.
 
 ### `auth`
 

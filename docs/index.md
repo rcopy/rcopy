@@ -1,6 +1,6 @@
 # rcopy documentation
 
-`rcopy` helps you copy personal Git repositories between GitHub, GitLab, and
+`rcopy` helps you prepare personal repositories for synchronization across GitHub, GitLab, and
 Bitbucket Cloud. Organization and group repositories are outside the current scope.
 
 ## Table of contents
@@ -16,7 +16,6 @@ Bitbucket Cloud. Organization and group repositories are outside the current sco
   - [Required scopes by provider](permissions.md#scope-information)
 - [Workspace initialization](workspace.md)
   - [Configuration and repository selection](workspace.md#configuration-and-repository-selection)
-- [Current sync behavior and warnings](../README.md#sync)
 - [Planned workspace synchronization](sync.md)
   - [Preview and execution](sync.md#preview-and-execution)
   - [Naming mirrored repositories](mirrors.md)

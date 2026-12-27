@@ -7,13 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"sort"
 	"strings"
 	"text/tabwriter"
 
 	"github.com/rcopy/rcopy/pkg/clients"
-	"github.com/rcopy/rcopy/pkg/strategies"
 	"github.com/rcopy/rcopy/pkg/util"
 	"gopkg.in/yaml.v2"
 )
@@ -55,15 +53,8 @@ func main() {
 		}
 		return
 	}
-	if os.Args[1] != "sync" {
-		fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, sync, auth, or keychain\n", os.Args[1])
-		os.Exit(2)
-	}
-	if len(os.Args) > 2 && (len(os.Args) != 3 || os.Args[2] != "--yes") {
-		fmt.Fprintln(os.Stderr, "usage: rcopy sync [--yes]")
-		os.Exit(2)
-	}
-	runSync()
+	fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, auth, or keychain\n", os.Args[1])
+	os.Exit(2)
 }
 
 func runList(args []string) error {
@@ -196,63 +187,6 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 	return w.Flush()
 }
 
-func runSync() {
-	config, err := util.LoadConfig()
-	if err != nil {
-		fmt.Printf("Cannot load config from: '%v'\n", util.ConfigFileName())
-		os.Exit(1)
-	}
-	secrets, err := loadCredentials(config)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-	providers := map[string]clients.RepositoryProvider{}
-	for provider, cfg := range config.RepositoryProviders {
-		providers[provider] = resolveProvider(provider, cfg.Prototype, secrets)
-	}
-
-	store := config.Storage.Path
-	if _, err := os.Stat(store); err != nil {
-		if !os.IsExist(err) {
-			fmt.Printf("cannot check on exists path: %v with error: %v", store, err)
-			os.Exit(1)
-		}
-	} else {
-		os.RemoveAll(store)
-	}
-
-	err = os.MkdirAll(store, 0700)
-	if err != nil {
-		fmt.Printf("cannot create directory '%v' for storage with error: '%v'\n", store, err)
-		os.Exit(1)
-	}
-
-	inits := map[string]strategies.Init{}
-	for provider := range config.RepositoryProviders {
-		init, err := strategies.InitFactoryInstance.Create(config.Init.Name, providers[provider])
-		if err != nil {
-			fmt.Printf("cannot create init factory with name: '%v', "+
-				"for provider: '%v', with error: '%v\n",
-				config.Init.Name,
-				provider,
-				err)
-			os.Exit(1)
-		}
-		inits[provider] = init
-	}
-
-	for provider, cfg := range config.RepositoryProviders {
-		process(
-			providers[provider],
-			providers,
-			cfg,
-			store,
-			inits,
-		)
-	}
-}
-
 func loadCredentials(config *util.Config) (*util.Secrets, error) {
 	secrets := util.Secrets{}
 	fileSecrets, err := util.LoadSecrets()
@@ -305,158 +239,9 @@ func resolveProvider(provider, prototype string, secrets *util.Secrets) clients.
 	}
 }
 
-func process(provider clients.RepositoryProvider,
-	providers map[string]clients.RepositoryProvider,
-	repo util.ConfigRepo, store string, inits map[string]strategies.Init) {
-	providerRepos, err := extractRepos(provider, repo)
-	if err != nil {
-		fmt.Printf("[from=%v] cannot get github repos, with error: '%v'\n", provider.Name(), err)
-		os.Exit(1)
-	}
-	fmt.Printf("[from=%v] repos: %v\n", provider.Name(), providerRepos)
-
-	anotherProviders := []clients.RepositoryProvider{}
-
-	for name, prv := range providers {
-		if name != provider.Name() {
-			anotherProviders = append(anotherProviders, prv)
-		}
-	}
-
-	err = dupRepos(provider, providerRepos, anotherProviders, store, inits)
-	if err != nil {
-		fmt.Printf("[from=%v] cannot clone repos with error '%v'\n", provider.Name(), err)
-		os.Exit(1)
-	}
-}
-
-func extractRepos(provider clients.RepositoryProvider, config util.ConfigRepo) ([]clients.Repo, error) {
-	providerRepos, err := provider.GetRepos()
-	if err != nil {
-		return nil, fmt.Errorf("cannot get github repos, with error: '%v'", providerRepos)
-	}
-
-	repoDict := map[string]clients.Repo{}
-	for _, repo := range providerRepos {
-		repoDict[repo.Name] = repo
-	}
-
-	repos := []clients.Repo{}
-
-	for _, repo := range config.Repos {
-		if providerRepo, ok := repoDict[repo.Name]; ok {
-			repos = append(repos, providerRepo)
-		} else {
-			return nil, fmt.Errorf("[from=%v] repo '%v' marked as master in '%v', but it doesn't exist",
-				provider.Name(),
-				repo.Name,
-				provider)
-		}
-	}
-
-	return repos, nil
-}
-
-func dupRepos(sourceProvider clients.RepositoryProvider, repos []clients.Repo,
-	providers []clients.RepositoryProvider, store string,
-	inits map[string]strategies.Init) (errResult error) {
-	for _, repo := range repos {
-		repoDir := path.Join(store, repo.Name)
-		err := clients.GitInstance.Clone(repo.CloneURL, repoDir)
-		if err == nil {
-			fmt.Printf("[from=%v] successful cloned '%v' from '%v' into '%v'\n",
-				sourceProvider.Name(),
-				repo.Name,
-				repo.CloneURL,
-				repoDir)
-		} else {
-			return fmt.Errorf("[from=%v] clone failed with error: '%v'\n", sourceProvider.Name(), err)
-		}
-
-		var workDir string
-
-		workDir, err = os.Getwd()
-		if err != nil {
-			return fmt.Errorf("internal err: '%v'\n", err)
-		}
-		curDir := workDir
-
-		err = os.Chdir(repoDir)
-		if err != nil {
-			return fmt.Errorf("cannot set dir err: '%v'\n", err)
-		}
-
-		defer func() {
-			err = os.Chdir(curDir)
-			if err != nil {
-				setDirErr := fmt.Errorf("cannot set dir err: '%v'\n", err)
-				if errResult == nil {
-					errResult = setDirErr
-				} else {
-					errResult = fmt.Errorf("mutliple errors: '%v' and '%v'\n", errResult, setDirErr)
-				}
-			}
-		}()
-
-		for _, destinationProvider := range providers {
-			init := inits[destinationProvider.Name()]
-			newRepo, err := init.Init(repo.Name)
-			if err != nil {
-				return fmt.Errorf("[from=%v] [to=%v] cannot init repo: %v, with error: %v\n",
-					sourceProvider.Name(),
-					destinationProvider.Name(),
-					newRepo.Name,
-					err)
-			}
-
-			fmt.Printf("[from=%v] [to=%v] create new repo: %v\n",
-				sourceProvider.Name(),
-				destinationProvider.Name(),
-				newRepo.Name)
-
-			remoteURL := destinationProvider.RemoteURL(repo.Name)
-			err = clients.GitInstance.RemoteAdd(destinationProvider.Name(), remoteURL)
-			if err == nil {
-				fmt.Printf("[from=%v] [to=%v] succecssul set remote for '%v' to '%v'\n",
-					sourceProvider.Name(),
-					destinationProvider.Name(),
-					repoDir,
-					remoteURL,
-				)
-			} else {
-				return fmt.Errorf("[from=%v] [to=%v] set remote failed with error: '%v'\n",
-					sourceProvider.Name(),
-					destinationProvider.Name(),
-					err,
-				)
-			}
-
-			branch := "master"
-			err = clients.GitInstance.Push(destinationProvider.Name(), branch)
-			if err != nil {
-				return fmt.Errorf("[from=%v] [to=%v] cannot push repository: %v, branch: %v with error: %v",
-					sourceProvider.Name(),
-					destinationProvider.Name(),
-					repo.Name,
-					branch,
-					err,
-				)
-			}
-
-			fmt.Printf("[from=%v] [to=%v] successfull push repository: %v, branch: %v\n",
-				sourceProvider.Name(),
-				destinationProvider.Name(),
-				repo.Name,
-				branch)
-		}
-	}
-
-	return nil
-}
-
 func Help() string {
 	return `
-rcopy synchronizes Git repositories across GitHub, GitLab, and Bitbucket.
+rcopy lists repositories and prepares workspaces for GitHub, GitLab, and Bitbucket.
 
 Usage:
   rcopy <command> [options]
@@ -465,7 +250,6 @@ Commands:
   workspace init                            Initialize the current directory for providers with stored credentials
   list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
                                             List repositories and optionally export a YAML sync configuration
-  sync [--yes]                              Synchronize configured repositories
   auth login --provider <github|gitlab|bitbucket>
                                             Check provider credentials
   keychain <set|status|remove> --provider <github|gitlab|bitbucket>
