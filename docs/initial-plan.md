@@ -46,6 +46,29 @@ For the first iteration, every provider uses an API token; Bitbucket also uses a
 remotes and repository workspace paths. Keep the provider-specific credential fields behind these commands so their
 storage details do not become part of the sync configuration.
 
+## Token validation and expiration
+
+`auth login` checks the stored credential with the selected provider. If authentication
+fails, stop before printing the permission report. After a successful login, show the
+granted scopes when available, then the expiration line before the repository details.
+
+```text
+Token expires: 2027-06-15 (170 days remaining)
+```
+
+Count calendar days from today in UTC. Show `Token expires: unavailable` for missing
+or unrecognized dates. This does not imply that the token never expires. Reuse the
+existing login responses without requesting additional credentials or permissions.
+
+| Provider | Expiration source |
+| --- | --- |
+| GitHub | Read the [`GitHub-Authentication-Token-Expiration` header](https://github.blog/changelog/2021-07-26-expiration-options-for-personal-access-tokens/) from `GET /user`. |
+| GitLab | Read [`expires_at`](https://docs.gitlab.com/api/personal_access_tokens/) from `GET /api/v4/personal_access_tokens/self` alongside the scopes. |
+| Bitbucket Cloud | Show `unavailable`. The [organization API](https://developer.atlassian.com/cloud/admin/api-access/rest/api-group-api-token/) exposes `expiresAt` but requires an organization ID and a separate admin API key with `read:tokens:admin`. |
+
+Expiration is informational. End the report with a blank line and `Token ready: YES`
+only when all four repository checks pass. Otherwise print `Token ready: NO`.
+
 ## Repository permission checks
 
 Extend `auth login` with four independent checks for the selected provider. Show the
