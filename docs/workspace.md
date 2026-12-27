@@ -13,6 +13,8 @@ initialization to stop with exit status 1 before keychain access or filesystem c
 ```sh
 rcopy keychain set --provider github
 rcopy keychain set --provider gitlab
+rcopy auth login --provider gh
+rcopy auth login --provider gl
 mkdir -p ~/repositories
 cd ~/repositories
 rcopy workspace init
@@ -49,6 +51,7 @@ provider directory. To add Bitbucket later, run these commands from the same roo
 
 ```sh
 rcopy keychain set --provider bitbucket
+rcopy auth login --provider bb
 rcopy workspace init
 ```
 

@@ -4,28 +4,47 @@
 
 - [Documentation index](docs/index.md)
 - [Overview](#overview)
+- [Installation](#installation)
 - [Setup](#setup)
 - [Commands](#commands)
+  - [`keychain`](#keychain)
+  - [`auth`](#auth)
   - [`workspace init`](#workspace-init)
   - [`list`](#list)
-  - [`auth`](#auth)
-  - [`keychain`](#keychain)
-- [Installation](#installation)
+  - [`sync`](#sync)
 - [License](#license)
 
 ## Overview
 
-Use `rcopy` to check credentials, list repositories, and prepare workspaces for
+Use `rcopy` to check credentials, prepare workspaces, and list repositories for
 GitHub, GitLab, and Bitbucket Cloud. Run [synchronization](docs/sync.md) with `rcopy sync`.
+
+## Installation
+
+Run `make install` to install the CLI at `~/.local/bin/rcopy`.
 
 ## Setup
 
-After [installation](#installation), save your credentials, check access, and list repositories.
+After [installation](#installation), set up a workspace to mirror GitHub repositories to GitLab.
+Start with an empty `~/repositories` directory.
 
 ```sh
 rcopy keychain set --provider github
+rcopy keychain set --provider gitlab
 rcopy auth login --provider gh
-rcopy list --provider gh
+rcopy auth login --provider gl
+mkdir -p ~/repositories
+cd ~/repositories
+rcopy workspace init
+rcopy list --provider gh --output github/config.yaml
+```
+
+Edit `github/config.yaml`. Set `destinations: [gitlab]` for each repository you want
+to mirror. Leave the others at `destinations: []`. Preview the changes, then confirm the sync.
+
+```sh
+rcopy sync --dry-run
+rcopy sync
 ```
 
 GitHub and GitLab store a token in the OS keychain. Bitbucket also stores a username
@@ -36,6 +55,34 @@ used as the workspace slug. See [Keychain](docs/keychain.md) for credential requ
 Run `rcopy --help` to print the command summary. Wherever `--provider` is accepted,
 matching ignores case and accepts letters in order if they uniquely identify a provider.
 For example, `GH`, `gl`, and `bb` work. `git` is ambiguous and returns an unknown provider error.
+
+### `keychain`
+
+```text
+rcopy keychain <set|status|remove> --provider <github|gitlab|bitbucket>
+```
+
+`set` saves credentials, `status` reports which fields are set, and `remove` deletes credentials
+for the selected provider. `set` prompts without echo when run in a terminal. See [Keychain](docs/keychain.md)
+for the fields each provider needs.
+
+### `auth`
+
+```text
+rcopy auth login --provider <github|gitlab|bitbucket>
+```
+
+Authenticates with the stored credentials and reports granted scopes when available,
+token expiration, and repository list, read, write, and creation checks. Bitbucket
+expiration is reported as `unavailable`. Expiration is informational.
+
+For GitLab, `auth login` uses `active=true` to skip both archived projects and
+projects scheduled for deletion when selecting a repository for permission checks.
+
+`Token ready: YES` requires all four checks to pass. A successful login can still
+report `Token ready: NO` and exit successfully if a permission is denied or cannot
+be confirmed. The checks do not push changes, create repositories, or test SSH access.
+See [repository permission checks](docs/permissions.md) for details.
 
 ### `workspace init`
 
@@ -78,7 +125,7 @@ The default output is a table. `--format json` prints an array of objects with
 `provider`, `name`, and `clone_url` fields.
 
 ```sh
-rcopy list --provider gh --output repos.yaml
+rcopy list --provider gh --output github/config.yaml
 ```
 
 `--output` also writes a new YAML file with one entry per listed repository.
@@ -97,38 +144,6 @@ Fill in the destinations manually in the [workspace configuration](docs/workspac
 
 Run `rcopy sync --dry-run` inside the workspace for an [offline preview](docs/cli.md#preview-synchronization).
 Run `rcopy sync` to confirm and execute the preview, or `rcopy sync --yes` to skip confirmation.
-
-### `auth`
-
-```text
-rcopy auth login --provider <github|gitlab|bitbucket>
-```
-
-Authenticates with the stored credentials and reports granted scopes when available,
-token expiration, and repository list, read, write, and creation checks. Bitbucket
-expiration is reported as `unavailable`. Expiration is informational.
-
-For GitLab, `auth login` uses `active=true` to skip both archived projects and
-projects scheduled for deletion when selecting a repository for permission checks.
-
-`Token ready: YES` requires all four checks to pass. A successful login can still
-report `Token ready: NO` and exit successfully if a permission is denied or cannot
-be confirmed. The checks do not push changes, create repositories, or test SSH access.
-See [repository permission checks](docs/permissions.md) for details.
-
-### `keychain`
-
-```text
-rcopy keychain <set|status|remove> --provider <github|gitlab|bitbucket>
-```
-
-`set` saves credentials, `status` reports which fields are set, and `remove` deletes credentials
-for the selected provider. `set` prompts without echo when run in a terminal. See [Keychain](docs/keychain.md)
-for the fields each provider needs.
-
-## Installation
-
-Run `make install` to install the CLI at `~/.local/bin/rcopy`.
 
 ## License
 

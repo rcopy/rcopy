@@ -1,7 +1,6 @@
 # CLI commands
 
-Run `rcopy --help` for the command summary. Use [`rcopy workspace init`](workspace.md)
-to initialize the current directory.
+Run `rcopy --help` for the command summary.
 
 ## Credentials and authentication
 
@@ -31,6 +30,12 @@ rcopy auth login --provider <github|gitlab|bitbucket>
 For the first iteration, every provider uses an API token; Bitbucket also uses a username for Git
 remotes and repository workspace paths. Keep the provider-specific credential fields behind these commands so their
 storage details do not become part of the sync configuration.
+
+## Initialize a workspace
+
+Run `rcopy workspace init` in an empty directory to create a [workspace](workspace.md)
+for providers with stored credentials. From the workspace root, export a configuration
+for each source provider with `list`.
 
 ## Repository commands
 
