@@ -7,16 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rcopy/rcopy/internal/keychain"
 	"github.com/zalando/go-keyring"
 )
 
 func TestWorkspaceInit(t *testing.T) {
 	t.Chdir(t.TempDir())
 	credentials := map[string]string{}
-	original := keychainGet
-	t.Cleanup(func() { keychainGet = original })
-	keychainGet = func(service, key string) (string, error) {
-		if service != keychainService {
+	original := store.Get
+	t.Cleanup(func() { store.Get = original })
+	store.Get = func(service, key string) (string, error) {
+		if service != keychain.Service {
 			t.Fatal(service)
 		}
 		if value, ok := credentials[key]; ok {
@@ -95,14 +96,14 @@ func TestWorkspaceRejectsInvalidArguments(t *testing.T) {
 
 func TestWorkspaceInitErrors(t *testing.T) {
 	t.Chdir(t.TempDir())
-	original := keychainGet
-	t.Cleanup(func() { keychainGet = original })
+	original := store.Get
+	t.Cleanup(func() { store.Get = original })
 	locked := errors.New("keychain locked")
-	keychainGet = func(string, string) (string, error) { return "", locked }
+	store.Get = func(string, string) (string, error) { return "", locked }
 	if err := runWorkspace([]string{"init"}); !errors.Is(err, locked) {
 		t.Fatalf("expected keychain error, got %v", err)
 	}
-	keychainGet = func(string, string) (string, error) { return "value", nil }
+	store.Get = func(string, string) (string, error) { return "value", nil }
 	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,9 +121,9 @@ func TestWorkspaceInitErrors(t *testing.T) {
 
 func TestWorkspaceInitPreservesConflictingMarkerDirectory(t *testing.T) {
 	t.Chdir(t.TempDir())
-	original := keychainGet
-	t.Cleanup(func() { keychainGet = original })
-	keychainGet = func(string, string) (string, error) { return "", keyring.ErrNotFound }
+	original := store.Get
+	t.Cleanup(func() { store.Get = original })
+	store.Get = func(string, string) (string, error) { return "", keyring.ErrNotFound }
 	if err := os.Mkdir(".rcopy-workspace", 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -135,9 +136,9 @@ func TestWorkspaceInitPreservesConflictingMarkerDirectory(t *testing.T) {
 }
 
 func TestWorkspaceInitRejectsNonemptyDirectory(t *testing.T) {
-	original := keychainGet
-	t.Cleanup(func() { keychainGet = original })
-	keychainGet = func(string, string) (string, error) {
+	original := store.Get
+	t.Cleanup(func() { store.Get = original })
+	store.Get = func(string, string) (string, error) {
 		t.Error("accessed keychain before checking directory")
 		return "", nil
 	}

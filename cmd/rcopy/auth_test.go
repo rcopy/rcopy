@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rcopy/rcopy/internal/keychain"
 )
 
 type authTransport func(*http.Request) (*http.Response, error)
@@ -15,8 +17,8 @@ func (f authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestGitHubLoginPermissions(t *testing.T) {
-	originalGet, originalTransport := keychainGet, http.DefaultTransport
-	t.Cleanup(func() { keychainGet, http.DefaultTransport = originalGet, originalTransport })
+	originalGet, originalTransport := store.Get, http.DefaultTransport
+	t.Cleanup(func() { store.Get, http.DefaultTransport = originalGet, originalTransport })
 	const repo = `[{"full_name":"me/sample","default_branch":"main","permissions":{"push":true}}]`
 	for _, tc := range []struct {
 		name, scopes, repos                string
@@ -37,8 +39,8 @@ func TestGitHubLoginPermissions(t *testing.T) {
 			if tc.name == "fine grained" {
 				token = "github_pat_test"
 			}
-			keychainGet = func(service, key string) (string, error) {
-				if service != keychainService || key != "github.token" {
+			store.Get = func(service, key string) (string, error) {
+				if service != keychain.Service || key != "github.token" {
 					t.Fatalf("lookup %s/%s", service, key)
 				}
 				return token, nil
@@ -98,10 +100,10 @@ func TestGitHubLoginPermissions(t *testing.T) {
 
 func testProviderLogin(t *testing.T, provider string, transport authTransport) (string, error) {
 	t.Helper()
-	get, rt := keychainGet, http.DefaultTransport
-	t.Cleanup(func() { keychainGet, http.DefaultTransport = get, rt })
-	keychainGet = func(service, key string) (string, error) {
-		if service == keychainService && key == provider+".token" {
+	get, rt := store.Get, http.DefaultTransport
+	t.Cleanup(func() { store.Get, http.DefaultTransport = get, rt })
+	store.Get = func(service, key string) (string, error) {
+		if service == keychain.Service && key == provider+".token" {
 			return "test-token", nil
 		}
 		if provider == "bitbucket" && key == "bitbucket.username" {

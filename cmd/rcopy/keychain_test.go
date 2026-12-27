@@ -8,20 +8,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rcopy/rcopy/internal/keychain"
 	"github.com/zalando/go-keyring"
 )
 
 func TestKeychainCommands(t *testing.T) {
-	for provider, fields := range providerFields {
+	for provider, fields := range keychain.Fields {
 		t.Run(provider, func(t *testing.T) {
-			originalGet, originalSet, originalDelete := keychainGet, keychainSet, keychainDelete
-			t.Cleanup(func() { keychainGet, keychainSet, keychainDelete = originalGet, originalSet, originalDelete })
+			originalGet, originalSet, originalDelete := store.Get, store.Set, store.Delete
+			t.Cleanup(func() { store.Get, store.Set, store.Delete = originalGet, originalSet, originalDelete })
 
 			var gotSet, gotDelete []string
 			values := map[string]string{}
-			keychainGet = func(service, key string) (string, error) {
-				if service != keychainService {
-					t.Fatalf("service = %q, want %q", service, keychainService)
+			store.Get = func(service, key string) (string, error) {
+				if service != keychain.Service {
+					t.Fatalf("service = %q, want %q", service, keychain.Service)
 				}
 				value, ok := values[key]
 				if !ok {
@@ -29,17 +30,17 @@ func TestKeychainCommands(t *testing.T) {
 				}
 				return value, nil
 			}
-			keychainSet = func(service, key, value string) error {
-				if service != keychainService {
-					t.Fatalf("service = %q, want %q", service, keychainService)
+			store.Set = func(service, key, value string) error {
+				if service != keychain.Service {
+					t.Fatalf("service = %q, want %q", service, keychain.Service)
 				}
 				gotSet = append(gotSet, key)
 				values[key] = value
 				return nil
 			}
-			keychainDelete = func(service, key string) error {
-				if service != keychainService {
-					t.Fatalf("service = %q, want %q", service, keychainService)
+			store.Delete = func(service, key string) error {
+				if service != keychain.Service {
+					t.Fatalf("service = %q, want %q", service, keychain.Service)
 				}
 				gotDelete = append(gotDelete, key)
 				return nil
@@ -86,7 +87,7 @@ func TestKeychainCommands(t *testing.T) {
 			}
 			wantKeys := make([]string, len(fields))
 			for i, field := range fields {
-				wantKeys[i] = keychainKey(provider, field)
+				wantKeys[i] = keychain.Key(provider, field)
 			}
 			if !reflect.DeepEqual(gotSet, wantKeys) || !reflect.DeepEqual(gotDelete, wantKeys) {
 				t.Fatalf("set/delete keys = %v/%v, want %v", gotSet, gotDelete, wantKeys)
@@ -110,12 +111,12 @@ func TestKeychainHelpListsCredentials(t *testing.T) {
 }
 
 func TestKeychainRejectsInvalidProviderBeforeStoreAccess(t *testing.T) {
-	originalGet := keychainGet
-	keychainGet = func(string, string) (string, error) {
+	originalGet := store.Get
+	store.Get = func(string, string) (string, error) {
 		t.Fatal("keychain accessed for invalid provider")
 		return "", nil
 	}
-	t.Cleanup(func() { keychainGet = originalGet })
+	t.Cleanup(func() { store.Get = originalGet })
 
 	for _, args := range [][]string{{"status"}, {"status", "--provider", "github-enterprise"}, {"status", "--provider", ""}} {
 		_, err := captureOutput(t, func() error { return runKeychain(args) })
@@ -126,9 +127,9 @@ func TestKeychainRejectsInvalidProviderBeforeStoreAccess(t *testing.T) {
 }
 
 func TestKeychainErrorsDoNotPrintCredentials(t *testing.T) {
-	originalSet := keychainSet
-	keychainSet = func(string, string, string) error { return errors.New("keychain unavailable") }
-	t.Cleanup(func() { keychainSet = originalSet })
+	originalSet := store.Set
+	store.Set = func(string, string, string) error { return errors.New("keychain unavailable") }
+	t.Cleanup(func() { store.Set = originalSet })
 
 	oldStdin := os.Stdin
 	stdin, err := os.CreateTemp(t.TempDir(), "stdin")
@@ -170,25 +171,4 @@ func captureOutput(t *testing.T, run func() error) (string, error) {
 		t.Fatal(readErr)
 	}
 	return string(output), runErr
-}
-
-func TestConfiguredProvidersReadsOnlySelectedKeychainFields(t *testing.T) {
-	original := keychainGet
-	t.Cleanup(func() { keychainGet = original })
-	keychainGet = func(service, key string) (string, error) {
-		switch key {
-		case "bitbucket.username":
-			return "team", nil
-		case "bitbucket.token":
-			return "test-token", nil
-		default:
-			t.Fatalf("unexpected key %s", key)
-			return "", nil
-		}
-	}
-	got, err := configuredProviders("bitbucket")
-	want := []providerCredentials{{provider: "bitbucket", username: "team", token: "test-token"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %v, error %v", got, err)
-	}
 }

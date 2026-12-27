@@ -11,12 +11,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rcopy/rcopy/internal/keychain"
 	"github.com/rcopy/rcopy/internal/provider"
 )
 
 func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
-	providers := []providerCredentials{{provider: "github"}}
-	createProvider := func(providerCredentials) provider.RepositoryProvider {
+	providers := []keychain.Credentials{{Provider: "github"}}
+	createProvider := func(keychain.Credentials) provider.RepositoryProvider {
 		return listTestProvider{repos: []provider.Repo{
 			{Name: "zulu", CloneURL: "https://github.com/me/zulu.git"},
 			{Name: "alpha", CloneURL: "https://github.com/me/alpha.git"},
@@ -34,10 +35,10 @@ func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 }
 
 func TestListRepositoriesReportsProviderFailure(t *testing.T) {
-	providers := []providerCredentials{{provider: "github"}}
+	providers := []keychain.Credentials{{Provider: "github"}}
 	file := filepath.Join(t.TempDir(), "repos.yaml")
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", file, func(providerCredentials) provider.RepositoryProvider {
+	err := listRepositories(providers, "text", file, func(keychain.Credentials) provider.RepositoryProvider {
 		return listTestProvider{err: errors.New("request failed")}
 	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
@@ -49,9 +50,9 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 }
 
 func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
-	providers := []providerCredentials{{provider: "gitlab"}, {provider: "github"}}
-	createProvider := func(c providerCredentials) provider.RepositoryProvider {
-		name := c.provider
+	providers := []keychain.Credentials{{Provider: "gitlab"}, {Provider: "github"}}
+	createProvider := func(c keychain.Credentials) provider.RepositoryProvider {
+		name := c.Provider
 		return listTestProvider{repos: []provider.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
 	}
 	var output bytes.Buffer
@@ -92,7 +93,7 @@ type listTestProvider struct {
 
 func (p listTestProvider) GetRepos() ([]provider.Repo, error)        { return p.repos, p.err }
 func (p listTestProvider) CreateRepo(string) (*provider.Repo, error) { return nil, nil }
-func (p listTestProvider) RemoveRepo(string) error                  { return nil }
+func (p listTestProvider) RemoveRepo(string) error                   { return nil }
 func (p listTestProvider) ExistsRepo(string) (bool, *provider.Repo, error) {
 	return false, nil, nil
 }
@@ -107,11 +108,11 @@ func TestListExportsSyncConfig(t *testing.T) {
 	} {
 		t.Run("provider="+tc.provider, func(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "repos.yaml")
-			providers := []providerCredentials{{provider: tc.provider}}
+			providers := []keychain.Credentials{{Provider: tc.provider}}
 			if tc.provider == "" {
-				providers = []providerCredentials{{provider: "github"}, {provider: "gitlab"}}
+				providers = []keychain.Credentials{{Provider: "github"}, {Provider: "gitlab"}}
 			}
-			create := func(providerCredentials) provider.RepositoryProvider {
+			create := func(keychain.Credentials) provider.RepositoryProvider {
 				if tc.provider == "gitlab" {
 					return listTestProvider{}
 				}
@@ -157,10 +158,10 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	get, rt := keychainGet, http.DefaultTransport
-	t.Cleanup(func() { keychainGet, http.DefaultTransport = get, rt })
+	get, rt := store.Get, http.DefaultTransport
+	t.Cleanup(func() { store.Get, http.DefaultTransport = get, rt })
 	creds := map[string]string{"github.token": "gh", "gitlab.token": "gl", "bitbucket.token": "bb"}
-	keychainGet = func(_, key string) (string, error) { return creds[key], nil }
+	store.Get = func(_, key string) (string, error) { return creds[key], nil }
 	http.DefaultTransport = authTransport(func(r *http.Request) (*http.Response, error) {
 		var body string
 		switch r.URL.Host {

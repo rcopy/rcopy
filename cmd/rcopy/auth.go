@@ -29,11 +29,11 @@ func runAuth(args []string) error {
 		providerName = "Bitbucket"
 	}
 	if *provider == "bitbucket" {
-		username, err := getCredential(*provider, "username")
+		username, err := store.Credential(*provider, "username")
 		if err != nil {
 			return err
 		}
-		token, err := getCredential(*provider, "token")
+		token, err := store.Credential(*provider, "token")
 		if err != nil {
 			return err
 		}
@@ -42,7 +42,7 @@ func runAuth(args []string) error {
 		}
 		return loginBitbucket(username, token)
 	}
-	token, err := getCredential(*provider, "token")
+	token, err := store.Credential(*provider, "token")
 	if err != nil {
 		return err
 	}

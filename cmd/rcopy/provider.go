@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"strings"
+
+	"github.com/rcopy/rcopy/internal/keychain"
 )
 
 func providerFlag(flags *flag.FlagSet) *string {
@@ -11,7 +13,7 @@ func providerFlag(flags *flag.FlagSet) *string {
 	flags.Func("provider", "github, gitlab, or bitbucket (case-insensitive unique subsequences accepted)", func(value string) error {
 		input := strings.ToLower(value)
 		match := ""
-		for name := range providerFields {
+		for name := range keychain.Fields {
 			if !isSubsequence(input, name) {
 				continue
 			}

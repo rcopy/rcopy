@@ -10,6 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/rcopy/rcopy/internal/keychain"
 	"github.com/rcopy/rcopy/internal/provider"
 	"gopkg.in/yaml.v2"
 )
@@ -77,7 +78,7 @@ func runList(args []string) error {
 		return fmt.Errorf("--format must be text or json")
 	}
 
-	providers, err := configuredProviders(*provider)
+	providers, err := store.Configured(*provider)
 	if err != nil {
 		return err
 	}
@@ -96,11 +97,11 @@ type listedRepo struct {
 	CloneURL string `json:"clone_url"`
 }
 
-func listRepositories(providers []providerCredentials, format, outputPath string,
-	createProvider func(providerCredentials) provider.RepositoryProvider, output io.Writer) error {
+func listRepositories(providers []keychain.Credentials, format, outputPath string,
+	createProvider func(keychain.Credentials) provider.RepositoryProvider, output io.Writer) error {
 	listed := []listedRepo{}
 	for _, credentials := range providers {
-		name := credentials.provider
+		name := credentials.Provider
 		repos, err := createProvider(credentials).GetRepos()
 		if err != nil {
 			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
@@ -168,9 +169,9 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 	return w.Flush()
 }
 
-func resolveProvider(credentials providerCredentials) provider.RepositoryProvider {
+func resolveProvider(credentials keychain.Credentials) provider.RepositoryProvider {
 	var factory provider.RepositoryProviderFactory
-	switch credentials.provider {
+	switch credentials.Provider {
 	case "github":
 		factory = &provider.GitHubFactoryInstance
 	case "gitlab":
@@ -178,9 +179,9 @@ func resolveProvider(credentials providerCredentials) provider.RepositoryProvide
 	case "bitbucket":
 		factory = &provider.BitBucketFactoryInstance
 	default:
-		panic("unknown provider: " + credentials.provider)
+		panic("unknown provider: " + credentials.Provider)
 	}
-	return factory.Create(credentials.username, credentials.token, "http")
+	return factory.Create(credentials.Username, credentials.Token, "http")
 }
 
 func Help() string {

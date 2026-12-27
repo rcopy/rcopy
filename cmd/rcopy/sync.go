@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/rcopy/rcopy/internal/provider"
+	"github.com/rcopy/rcopy/internal/workspace"
 )
 
 func runSync(args []string) error {
@@ -32,7 +33,7 @@ func runSync(args []string) error {
 	if flags.NArg() != 0 || (*yes && *dry) {
 		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run]")
 	}
-	root, err := openWorkspace()
+	root, err := workspace.Open()
 	if err != nil {
 		return err
 	}
@@ -83,7 +84,7 @@ type syncAccount struct {
 }
 
 func loadAccount(name string) (*syncAccount, error) {
-	creds, err := configuredProviders(name)
+	creds, err := store.Configured(name)
 	if err != nil {
 		return nil, err
 	}
@@ -92,13 +93,13 @@ func loadAccount(name string) (*syncAccount, error) {
 	}
 	c := creds[0]
 	var user struct{ Login, Username string }
-	owner, username, host := c.username, "x-token-auth", "bitbucket.org"
+	owner, username, host := c.Username, "x-token-auth", "bitbucket.org"
 	switch name {
 	case "github":
-		_, err = githubGet(c.token, "/user", &user)
+		_, err = githubGet(c.Token, "/user", &user)
 		owner, username, host = user.Login, "x-access-token", "github.com"
 	case "gitlab":
-		_, err = authGet("https://gitlab.com/api/v4/user", http.Header{"Private-Token": {c.token}}, &user)
+		_, err = authGet("https://gitlab.com/api/v4/user", http.Header{"Private-Token": {c.Token}}, &user)
 		owner, username, host = user.Username, "oauth2", "gitlab.com"
 	}
 	if err != nil {
@@ -111,7 +112,7 @@ func loadAccount(name string) (*syncAccount, error) {
 		provider: resolveProvider(c),
 		owner:    owner,
 		host:     host,
-		header:   "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+c.token)),
+		header:   "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+c.Token)),
 		repos:    map[string]string{},
 	}
 	repos, err := a.provider.GetRepos()

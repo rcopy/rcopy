@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/rcopy/rcopy/internal/provider"
+	"github.com/rcopy/rcopy/internal/workspace"
 )
 
 type mirrorProvider struct {
@@ -33,7 +34,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	root, err := openWorkspace()
+	root, err := workspace.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
