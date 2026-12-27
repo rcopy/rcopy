@@ -15,12 +15,11 @@
 ## Overview
 
 Use `rcopy` to check credentials, list repositories, and copy repositories between
-GitHub, GitLab, and Bitbucket Cloud. The current [sync command](#sync) uses
-provider-based configuration and pushes `master` to same-name repositories.
+GitHub, GitLab, and Bitbucket Cloud. See the [sync warning](#sync) before copying repositories.
 
 ## Setup
 
-After [installation](#installation), try one provider without creating a configuration file.
+After [installation](#installation), save your credentials, check access, and list repositories.
 
 ```sh
 rcopy keychain set --provider github
@@ -31,17 +30,11 @@ rcopy list --provider gh
 GitHub and GitLab store a token in the OS keychain. Bitbucket also stores a username
 used as the workspace slug. See [Keychain](docs/keychain.md) for credential requirements.
 
-Multi-provider listing and synchronization require configured providers. Run these
-commands from the checkout or a subdirectory. `list` and `sync` can read an optional
-`.secret` file from the checkout root. Nonempty keychain values override the corresponding
-file fields. `auth login` uses only the keychain.
-
 ## Commands
 
 Run `rcopy --help` to print the command summary. Wherever `--provider` is accepted,
 matching ignores case and accepts letters in order if they uniquely identify a provider.
 For example, `GH`, `gl`, and `bb` work. `git` is ambiguous and returns an unknown provider error.
-Use full lowercase names in configuration files.
 
 ### `list`
 
@@ -49,11 +42,8 @@ Use full lowercase names in configuration files.
 rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
 ```
 
-Lists all repositories returned by each selected provider, including repositories
-outside the configured sync list. Without `--provider`, the command queries all
-configured providers. With `--provider`, it queries one provider, which must be
-included in any existing configuration. Without a configuration file, a single-provider
-listing defaults to HTTP clone URLs.
+Use `--provider` to list repositories from one provider. Omit it to query all
+configured providers.
 
 The default output is a table. `--format json` prints an array of objects with
 `provider`, `name`, and `clone_url` fields.
@@ -89,25 +79,13 @@ This command is a placeholder and is not implemented yet.
 rcopy sync
 ```
 
-**Warning:** `sync` deletes and recreates the entire `storage.path` directory without
-confirmation. Use an existing, dedicated scratch directory with an absolute path.
-The `cleanup` strategy also deletes existing destination repositories before recreating
-them. Review the configuration before running. The CLI currently ignores arguments
-after `sync`, including `--yes` and `--help`.
+**Warning:** The current `sync` command clears its local storage directory without
+confirmation and can delete and recreate existing destination repositories.
+Arguments after `sync` are ignored, so even `rcopy sync --help` starts a sync.
+Use `rcopy --help` for help.
 
-For every repository listed under `providers.<provider>.repos`, the
-command clones from that provider and targets every other configured provider.
-It uses the original repository name on each destination. It does not add a
-`mirror_` prefix or read per-repository destinations.
-
-- Set `init.name` to `newif` to reuse existing repositories and create missing ones.
-- Set each provider's `prototype` to `ssh` or `http` for cloning. Pushes always use SSH.
-  Configure Git and SSH access separately from the API tokens.
-- For GitHub and GitLab destinations, supply the account name in `.secret` under
-  `github.user` or `gitlab.user` to build the SSH remote URL.
-
-The command runs `git push -u <provider> master`. A clone with only a local `main`
-branch will fail at this step. Other branches and tags are not explicitly pushed.
+This legacy command pushes `master` over SSH to same-name repositories on every
+other configured provider. It does not use the destinations from `list --output`.
 
 ### `auth`
 
