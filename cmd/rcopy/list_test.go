@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rcopy/rcopy/pkg/clients"
+	"github.com/rcopy/rcopy/internal/provider"
 )
 
 func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 	providers := []providerCredentials{{provider: "github"}}
-	createProvider := func(providerCredentials) clients.RepositoryProvider {
-		return listTestProvider{repos: []clients.Repo{
+	createProvider := func(providerCredentials) provider.RepositoryProvider {
+		return listTestProvider{repos: []provider.Repo{
 			{Name: "zulu", CloneURL: "https://github.com/me/zulu.git"},
 			{Name: "alpha", CloneURL: "https://github.com/me/alpha.git"},
 		}}
@@ -37,7 +37,7 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	providers := []providerCredentials{{provider: "github"}}
 	file := filepath.Join(t.TempDir(), "repos.yaml")
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", file, func(providerCredentials) clients.RepositoryProvider {
+	err := listRepositories(providers, "text", file, func(providerCredentials) provider.RepositoryProvider {
 		return listTestProvider{err: errors.New("request failed")}
 	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
@@ -50,9 +50,9 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 
 func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 	providers := []providerCredentials{{provider: "gitlab"}, {provider: "github"}}
-	createProvider := func(c providerCredentials) clients.RepositoryProvider {
+	createProvider := func(c providerCredentials) provider.RepositoryProvider {
 		name := c.provider
-		return listTestProvider{repos: []clients.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
+		return listTestProvider{repos: []provider.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
 	}
 	var output bytes.Buffer
 	if err := listRepositories(providers, "json", "", createProvider, &output); err != nil {
@@ -86,14 +86,14 @@ func TestRunListRejectsInvalidFormat(t *testing.T) {
 }
 
 type listTestProvider struct {
-	repos []clients.Repo
+	repos []provider.Repo
 	err   error
 }
 
-func (p listTestProvider) GetRepos() ([]clients.Repo, error)        { return p.repos, p.err }
-func (p listTestProvider) CreateRepo(string) (*clients.Repo, error) { return nil, nil }
+func (p listTestProvider) GetRepos() ([]provider.Repo, error)        { return p.repos, p.err }
+func (p listTestProvider) CreateRepo(string) (*provider.Repo, error) { return nil, nil }
 func (p listTestProvider) RemoveRepo(string) error                  { return nil }
-func (p listTestProvider) ExistsRepo(string) (bool, *clients.Repo, error) {
+func (p listTestProvider) ExistsRepo(string) (bool, *provider.Repo, error) {
 	return false, nil, nil
 }
 func (p listTestProvider) Name() string            { return "test" }
@@ -111,11 +111,11 @@ func TestListExportsSyncConfig(t *testing.T) {
 			if tc.provider == "" {
 				providers = []providerCredentials{{provider: "github"}, {provider: "gitlab"}}
 			}
-			create := func(providerCredentials) clients.RepositoryProvider {
+			create := func(providerCredentials) provider.RepositoryProvider {
 				if tc.provider == "gitlab" {
 					return listTestProvider{}
 				}
-				return listTestProvider{repos: []clients.Repo{{Name: "demo", CloneURL: "private-url"}}}
+				return listTestProvider{repos: []provider.Repo{{Name: "demo", CloneURL: "private-url"}}}
 			}
 			var out bytes.Buffer
 			if err := listRepositories(providers, "json", file, create, &out); err != nil {

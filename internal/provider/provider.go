@@ -1,4 +1,4 @@
-package clients
+package provider
 
 type RepositoryProvider interface {
 	GetRepos() ([]Repo, error)

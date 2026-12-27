@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rcopy/rcopy/pkg/clients"
+	"github.com/rcopy/rcopy/internal/provider"
 )
 
 type mirrorProvider struct {
-	clients.RepositoryProvider
+	provider.RepositoryProvider
 	remote string
 }
 
-func (p mirrorProvider) CreateRepo(name string) (*clients.Repo, error) {
+func (p mirrorProvider) CreateRepo(name string) (*provider.Repo, error) {
 	if p.remote != "" {
-		return &clients.Repo{Name: name, CloneURL: p.remote}, nil
+		return &provider.Repo{Name: name, CloneURL: p.remote}, nil
 	}
 	return nil, errors.New("private visibility unconfirmed for " + name)
 }

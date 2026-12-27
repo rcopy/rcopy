@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/rcopy/rcopy/pkg/clients"
+	"github.com/rcopy/rcopy/internal/provider"
 	"gopkg.in/yaml.v2"
 )
 
@@ -97,7 +97,7 @@ type listedRepo struct {
 }
 
 func listRepositories(providers []providerCredentials, format, outputPath string,
-	createProvider func(providerCredentials) clients.RepositoryProvider, output io.Writer) error {
+	createProvider func(providerCredentials) provider.RepositoryProvider, output io.Writer) error {
 	listed := []listedRepo{}
 	for _, credentials := range providers {
 		name := credentials.provider
@@ -168,15 +168,15 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 	return w.Flush()
 }
 
-func resolveProvider(credentials providerCredentials) clients.RepositoryProvider {
-	var factory clients.RepositoryProviderFactory
+func resolveProvider(credentials providerCredentials) provider.RepositoryProvider {
+	var factory provider.RepositoryProviderFactory
 	switch credentials.provider {
 	case "github":
-		factory = &clients.GitHubFactoryInstance
+		factory = &provider.GitHubFactoryInstance
 	case "gitlab":
-		factory = &clients.GitLabFactoryInstance
+		factory = &provider.GitLabFactoryInstance
 	case "bitbucket":
-		factory = &clients.BitBucketFactoryInstance
+		factory = &provider.BitBucketFactoryInstance
 	default:
 		panic("unknown provider: " + credentials.provider)
 	}

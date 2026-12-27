@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/rcopy/rcopy/pkg/clients"
+	"github.com/rcopy/rcopy/internal/provider"
 )
 
 func runSync(args []string) error {
@@ -77,7 +77,7 @@ func runSync(args []string) error {
 }
 
 type syncAccount struct {
-	provider            clients.RepositoryProvider
+	provider            provider.RepositoryProvider
 	owner, host, header string
 	repos               map[string]string
 }
@@ -132,7 +132,7 @@ func loadAccount(name string) (*syncAccount, error) {
 	return a, nil
 }
 
-func (a *syncAccount) remote(repo clients.Repo) (string, error) {
+func (a *syncAccount) remote(repo provider.Repo) (string, error) {
 	u, err := url.Parse(repo.CloneURL)
 	if err != nil || u.Scheme != "https" || u.Host != a.host || !strings.EqualFold(filepath.Dir(u.Path), "/"+a.owner) {
 		return "", fmt.Errorf("unexpected clone URL for %s", repo.Name)
