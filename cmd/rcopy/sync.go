@@ -2,17 +2,15 @@ package main
 
 import (
 	"bufio"
-	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 
+	"github.com/rcopy/rcopy/internal/git"
 	"github.com/rcopy/rcopy/internal/provider"
 	"github.com/rcopy/rcopy/internal/workspace"
 )
@@ -77,9 +75,10 @@ func runSync(args []string) error {
 }
 
 type syncAccount struct {
-	provider            provider.RepositoryProvider
-	owner, host, header string
-	repos               map[string]string
+	provider    provider.RepositoryProvider
+	owner, host string
+	git         git.Client
+	repos       map[string]string
 }
 
 func loadAccount(name string) (*syncAccount, error) {
@@ -99,7 +98,7 @@ func loadAccount(name string) (*syncAccount, error) {
 		provider: provider.New(c),
 		owner:    owner,
 		host:     host,
-		header:   "Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(username+":"+c.Token)),
+		git:      git.New(host, username, c.Token),
 		repos:    map[string]string{},
 	}
 	repos, err := a.provider.GetRepos()
@@ -132,7 +131,7 @@ func (a *syncAccount) remote(repo provider.Repo) (string, error) {
 func (j syncJob) execute(root *os.Root, accounts map[string]*syncAccount) error {
 	dir := filepath.Join(root.Name(), j.local)
 	fmt.Println(j.action, j.local)
-	branch, err := j.update(root, dir, accounts[j.source])
+	branch, err := j.update(root, accounts[j.source])
 	if err != nil {
 		return fmt.Errorf("%s: skipping %s on %v: %w", j.local, j.mirror(), j.destinations, err)
 	}
@@ -146,7 +145,7 @@ func (j syncJob) execute(root *os.Root, accounts map[string]*syncAccount) error 
 	return errors.Join(failures...)
 }
 
-func (j syncJob) update(root *os.Root, dir string, a *syncAccount) (string, error) {
+func (j syncJob) update(root *os.Root, a *syncAccount) (string, error) {
 	if a == nil {
 		return "", errors.New("source provider unavailable")
 	}
@@ -154,37 +153,7 @@ func (j syncJob) update(root *os.Root, dir string, a *syncAccount) (string, erro
 	if remote == "" {
 		return "", errors.New("source repository not found")
 	}
-	if j.action == "fetch" {
-		info, err := root.Lstat(filepath.Join(j.local, ".git"))
-		if err != nil {
-			return "", err
-		}
-		if !info.IsDir() {
-			return "", errors.New("expected a local .git directory")
-		}
-		origin, err := a.git(dir, "remote", "get-url", "origin")
-		if err != nil {
-			return "", err
-		}
-		if origin != remote {
-			return "", errors.New("origin does not match source")
-		}
-	}
-	head, err := a.git(root.Name(), "ls-remote", "--symref", remote, "HEAD")
-	if err != nil {
-		return "", err
-	}
-	ref, _, _ := strings.Cut(head, "\t")
-	branch, ok := strings.CutPrefix(ref, "ref: refs/heads/")
-	if !ok {
-		return "", errors.New("source has no default branch")
-	}
-	if j.action == "clone" {
-		_, err = a.git(root.Name(), "clone", "--single-branch", "--no-tags", "--branch", branch, remote, dir)
-	} else {
-		_, err = a.git(dir, "fetch", "--no-tags", remote, "+refs/heads/"+branch+":refs/remotes/origin/"+branch)
-	}
-	return branch, err
+	return a.git.Update(root, j.local, remote, j.action == "clone")
 }
 
 func (a *syncAccount) push(dir, dest, name, branch string) error {
@@ -195,28 +164,7 @@ func (a *syncAccount) push(dir, dest, name, branch string) error {
 	if err != nil {
 		return err
 	}
-	remotes, err := a.git(dir, "remote")
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(strings.Split(remotes, "\n"), dest) {
-		if _, err := a.git(dir, "remote", "add", dest, remote); err != nil {
-			return err
-		}
-	}
-	fetchURL, err := a.git(dir, "remote", "get-url", "--all", dest)
-	if err != nil {
-		return err
-	}
-	pushURL, err := a.git(dir, "remote", "get-url", "--push", "--all", dest)
-	if err != nil {
-		return err
-	}
-	if fetchURL != remote || pushURL != remote {
-		return fmt.Errorf("%s remote does not match destination", dest)
-	}
-	_, err = a.git(dir, "push", "--no-follow-tags", dest, "refs/remotes/origin/"+branch+":refs/heads/"+branch)
-	return err
+	return a.git.Push(dir, dest, remote, branch)
 }
 
 func (a *syncAccount) mirrorURL(name string) (string, error) {
@@ -238,20 +186,4 @@ func (a *syncAccount) mirrorURL(name string) (string, error) {
 	}
 	a.repos[key] = remote
 	return remote, nil
-}
-
-func (a *syncAccount) git(dir string, args ...string) (string, error) {
-	options := []string{"-c", "credential.helper=", "-c", "core.hooksPath=/dev/null"}
-	if a.header != "" {
-		options = append(options, "-c", "http.followRedirects=false", "--config-env=http.https://"+a.host+"/.extraHeader=RCOPY_AUTH")
-	}
-	cmd := exec.Command("git", append(options, args...)...)
-	cmd.Dir = dir
-	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "RCOPY_AUTH="+a.header)
-	out, err := cmd.Output()
-	var failure *exec.ExitError
-	if errors.As(err, &failure) {
-		return "", fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(string(failure.Stderr)))
-	}
-	return strings.TrimSpace(string(out)), err
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,11 +57,13 @@ func TestSyncDefaultBranch(t *testing.T) {
 	accounts := map[string]*syncAccount{"github": source, "gitlab": target}
 	git := func(dir string, args ...string) string {
 		t.Helper()
-		out, err := source.git(dir, args...)
+		command := exec.Command("git", args...)
+		command.Dir = dir
+		out, err := command.CombinedOutput()
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
-		return out
+		return strings.TrimSpace(string(out))
 	}
 	git(base, "init", "-b", "trunk", src)
 	git(base, "init", "--bare", dst)
