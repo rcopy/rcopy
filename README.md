@@ -1,9 +1,17 @@
 # rcopy
 
+## Overview
+
+Use `rcopy` to back up the default branch of your personal Git repositories
+across GitHub, GitLab, and Bitbucket Cloud. Each [sync](docs/sync.md) copies
+the branch and its commit history from the source to one or more mirrors.
+
+Keep working in the source repository and treat the mirrors as read-only replicas.
+`rcopy` syncs in one direction. It leaves access permissions to the hosting provider.
+
 ## Contents
 
 - [Documentation index](docs/index.md)
-- [Overview](#overview)
 - [Installation](#installation)
 - [Setup](#setup)
 - [Commands](#commands)
@@ -13,11 +21,6 @@
   - [`list`](#list)
   - [`sync`](#sync)
 - [License](#license)
-
-## Overview
-
-Use `rcopy` to check credentials, prepare workspaces, and list repositories for
-GitHub, GitLab, and Bitbucket Cloud. Run [synchronization](docs/sync.md) with `rcopy sync`.
 
 ## Installation
 

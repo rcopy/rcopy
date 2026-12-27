@@ -1,7 +1,9 @@
 # rcopy documentation
 
-`rcopy` helps you prepare personal repositories for synchronization across GitHub, GitLab, and
-Bitbucket Cloud. Organization and group repositories are outside the current scope.
+`rcopy` backs up the default branch of a personal Git repository to one or more
+mirrors on GitHub, GitLab, or Bitbucket Cloud. Make changes in the source repository
+and run [sync](sync.md) to update the replicas. Organization and group repositories
+are outside the current scope.
 
 ## Table of contents
 

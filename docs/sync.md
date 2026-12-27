@@ -1,8 +1,17 @@
 # Workspace synchronization
 
-Install Git and configure the provider credentials in the [keychain](keychain.md).
+Each sync backs up the source repository’s default branch and its commit history.
+Other branches, tags, issues, and pull requests are outside the backup.
+
+Treat mirrors as read-only replicas. If you need to enforce read-only access for
+other users, set permissions on the destination provider and keep write access
+for the account running `rcopy`. Changes made directly to a mirror never flow
+back to the source. If the histories diverge, the push fails and the mirror
+keeps its commits.
 
 ## Preview and execution
+
+Install Git and configure the provider credentials in the [keychain](keychain.md).
 
 Run `rcopy sync` from the root or any subdirectory. Find the nearest
 `.rcopy-workspace` by walking up from the current directory. Resolve workspace
@@ -35,8 +44,6 @@ the failure and preserve the local copy and remote mirrors.
   stderr. When an error causes a skip, identify the affected source, any
   affected destinations, and the reason for the skip. Repositories with no
   configured destinations are silently skipped.
-
-The first iteration does not promise to sync non-default branches or tags. Conflicting histories at an existing destination should surface as a Git push error; rcopy should not overwrite them automatically.
 
 ## Later considerations
 
