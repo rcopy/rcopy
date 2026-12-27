@@ -8,7 +8,7 @@ The first iteration supports personal accounts only. Organization and group repo
 
 ## Interface
 
-Build the CLI as the primary interface. Keep its commands usable in scripts and CI. A TUI can be added later as a guided interface over the same plan and sync operations.
+Build the CLI as the primary interface. Keep its commands usable in scripts and CI. A TUI can be added later as a guided interface over the same sync workflow.
 
 The [workspace workflow](#workspace-workflow) describes initialization and the planned
 sync workflow. See the [README](../README.md#commands) for current CLI behavior.
@@ -132,7 +132,6 @@ Do not infer grants from the requirements table.
 
 ```text
 rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
-rcopy plan
 rcopy sync [--yes]
 ```
 
@@ -145,11 +144,9 @@ rcopy sync [--yes]
   and `destinations: []`. Fill in the destinations manually. Without `--provider`, the
   file includes all configured providers. An empty listing produces `repos: []`.
   Existing files are preserved and cause an error. `--format` controls stdout only.
-- `plan` shows each configured repository's source, destinations, and planned changes. It uses the
-  source directory and each repository’s destinations, so it has no `--provider` flag.
-- `sync` performs the configured plan and reports progress and errors. Interactive use shows the
-  plan before making changes; `--yes` lets scripts proceed without a confirmation prompt. Like
-  `plan`, it uses the providers in the repository configuration and has no `--provider` flag.
+- The current `sync` runs without confirmation. It accepts `--yes` and rejects
+  unsupported arguments before making changes. The [workspace workflow](#workspace-workflow)
+  describes the planned preview and confirmation behavior.
 
 ## Workspace workflow
 
@@ -234,13 +231,14 @@ does not select any repositories or make that provider a destination.
 
 ### Preview and synchronize (planned)
 
-Run `rcopy plan` or `rcopy sync` from the root or any subdirectory. Find the nearest
+Run `rcopy sync` from the root or any subdirectory. Find the nearest
 `.rcopy-workspace` by walking up from the current directory. Resolve workspace
 paths relative to that root and keep managed files inside it. If no marker is
 found, stop before making changes.
 
-1. `rcopy plan` shows each selected source, destination mirror name, and planned action.
-2. `rcopy sync` shows the plan and asks for confirmation. Use `rcopy sync --yes`
+1. `rcopy sync --dry-run` previews each source, destination mirror name, action,
+   and conflict without changing local files or remote repositories.
+2. `rcopy sync` shows the same preview and asks for confirmation. Use `rcopy sync --yes`
    for unattended runs.
 3. Clone each selected source once under `<provider>/repos/<original_repo_name>/`.
    On later runs, fetch updates into the same local copy. Push the default branch
@@ -283,7 +281,7 @@ When reading a mirror name, split only at the first two underscores. For example
 intended purpose. Anyone can create a matching name, so it cannot prove that
 `rcopy` created the repository.
 
-Show the generated name in `rcopy plan` and use it for destination lookups,
+Show the generated name in `rcopy sync --dry-run` and use it for destination lookups,
 creation, and pushes. In the example above, a repository named `dotfiles` on
 GitLab is separate from `mirror_github_dotfiles` and must remain untouched.
 Check the destination's naming rules and account for URL slug normalization.

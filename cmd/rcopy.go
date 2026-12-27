@@ -55,12 +55,12 @@ func main() {
 		}
 		return
 	}
-	if os.Args[1] == "plan" {
-		fmt.Printf("%s is not implemented yet\n", os.Args[1])
-		return
-	}
 	if os.Args[1] != "sync" {
-		fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, plan, sync, auth, or keychain\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, "unknown command %q; use workspace, list, sync, auth, or keychain\n", os.Args[1])
+		os.Exit(2)
+	}
+	if len(os.Args) > 2 && (len(os.Args) != 3 || os.Args[2] != "--yes") {
+		fmt.Fprintln(os.Stderr, "usage: rcopy sync [--yes]")
 		os.Exit(2)
 	}
 	runSync()
@@ -465,7 +465,6 @@ Commands:
   workspace init                            Initialize the current directory for providers with stored credentials
   list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
                                             List repositories and optionally export a YAML sync configuration
-  plan                                      Show planned repository changes
   sync [--yes]                              Synchronize configured repositories
   auth login --provider <github|gitlab|bitbucket>
                                             Check provider credentials

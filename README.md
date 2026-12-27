@@ -7,7 +7,6 @@
 - [Commands](#commands)
   - [`workspace init`](#workspace-init)
   - [`list`](#list)
-  - [`plan`](#plan)
   - [`sync`](#sync)
   - [`auth`](#auth)
   - [`keychain`](#keychain)
@@ -85,14 +84,6 @@ repos:
 Fill in the destinations manually for the [planned sync workflow](docs/doc.md#configuration-and-repository-selection).
 The current `sync` command cannot read this export.
 
-### `plan`
-
-```text
-rcopy plan
-```
-
-This command is a placeholder and is not implemented yet.
-
 ### `sync`
 
 ```text
@@ -101,8 +92,8 @@ rcopy sync
 
 **Warning:** The current `sync` command clears its local storage directory without
 confirmation and can delete and recreate existing destination repositories.
-Arguments after `sync` are ignored, so even `rcopy sync --help` starts a sync.
-Use `rcopy --help` for help.
+The optional `--yes` flag has no effect on this behavior. Unsupported arguments,
+including `--dry-run`, cause an error before synchronization starts.
 
 This legacy command pushes `master` over SSH to same-name repositories on every
 other configured provider. It does not use the destinations from `list --output`.
