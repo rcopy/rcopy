@@ -31,8 +31,7 @@ func loginBitbucket(workspace, token string) error {
 		fmt.Println("Granted scopes:", scopes)
 	}
 	readScope, writeScope, adminScope := "repository", "repository:write", "repository:admin"
-	apiToken := strings.Contains(scopes, ":bitbucket")
-	if apiToken {
+	if strings.Contains(scopes, ":bitbucket") {
 		readScope, writeScope, adminScope = "read:repository:bitbucket", "write:repository:bitbucket", "admin:repository:bitbucket"
 	}
 	read, write := "no repository to check", "no repository to check"
@@ -61,16 +60,7 @@ func loginBitbucket(workspace, token string) error {
 	}
 	create := "admin scope not confirmed"
 	if hasScope(scopes, adminScope) {
-		var membership struct{ Permission string }
-		create = "workspace creation rights not confirmed"
-		if _, err := get("/user/workspaces/"+url.PathEscape(workspace)+"/permission", &membership); err != nil {
-			create = "workspace permission check failed: " + err.Error()
-			if apiToken && !hasScope(scopes, "read:workspace:bitbucket") {
-				create += " (check requires read:workspace:bitbucket)"
-			}
-		} else if membership.Permission == "owner" {
-			create = ""
-		}
+		create = ""
 	}
 	printPermissions(
 		permission{readScope, ""},

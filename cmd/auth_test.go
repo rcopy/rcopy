@@ -117,19 +117,19 @@ func checkReport(t *testing.T, out, provider, list, read, write, create, ready s
 }
 
 func TestBitbucketLoginPermissions(t *testing.T) {
-	const api = "write:repository:bitbucket, read:repository:bitbucket, admin:repository:bitbucket"
+	const apiWrite = "read:repository:bitbucket, write:repository:bitbucket"
+	const api = "read:repository:bitbucket, admin:repository:bitbucket, write:repository:bitbucket"
 	const all = "repository:write, repository:admin"
-	for _, tc := range []struct{ name, scopes, role, read, write, create, ready string }{
-		{"api token", api, "owner", "YES", "YES", "NO", "NO"},
-		{"api owner", api + ", read:workspace:bitbucket", "owner", "YES", "YES", "YES", "YES"},
-		{"api member", api + ", read:workspace:bitbucket", "member", "YES", "YES", "NO", "NO"},
-		{"ready", all, "owner", "YES", "YES", "YES", "YES"},
-		{"member", all, "member", "YES", "YES", "NO", "NO"},
-		{"missing scopes", "", "owner", "YES", "NO", "NO", "NO"},
-		{"no push", all, "owner", "YES", "NO", "YES", "NO"},
-		{"empty", all, "owner", "NO", "NO", "YES", "NO"},
-		{"read denied", all, "owner", "NO", "YES", "YES", "NO"},
-		{"rejected", "", "", "", "", "", ""},
+	for _, tc := range []struct{ name, scopes, read, write, create, ready string }{
+		{"api token", api, "YES", "YES", "YES", "YES"},
+		{"api without admin", apiWrite, "YES", "YES", "NO", "NO"},
+		{"ready", all, "YES", "YES", "YES", "YES"},
+		{"without admin", "repository:write", "YES", "YES", "NO", "NO"},
+		{"missing scopes", "", "YES", "NO", "NO", "NO"},
+		{"no push", all, "YES", "NO", "YES", "NO"},
+		{"empty", all, "NO", "NO", "YES", "NO"},
+		{"read denied", all, "NO", "YES", "YES", "NO"},
+		{"rejected", "", "", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := testProviderLogin(t, "bitbucket", func(r *http.Request) (*http.Response, error) {
@@ -150,11 +150,6 @@ func TestBitbucketLoginPermissions(t *testing.T) {
 					if tc.name == "read denied" {
 						status = 403
 					}
-				case "/2.0/user/workspaces/team/permission":
-					if tc.name == "api token" {
-						status = 403
-					}
-					body = `{"permission":"` + tc.role + `"}`
 				default:
 					t.Fatal(r.URL)
 				}
@@ -178,9 +173,6 @@ func TestBitbucketLoginPermissions(t *testing.T) {
 					if !strings.Contains(report, want) {
 						t.Errorf("missing %q in %s", want, out)
 					}
-				}
-				if tc.name == "api token" && !strings.Contains(out, "read:workspace:bitbucket") {
-					t.Error(out)
 				}
 			} else if !strings.Contains(out, "repository:admin") {
 				t.Error(out)

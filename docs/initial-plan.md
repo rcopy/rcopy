@@ -70,8 +70,12 @@ can return zero repositories. Listing metadata alone does not confirm access to 
 | Provider | List repositories | Read repository | Write to repository | Create private repository |
 | --- | --- | --- | --- | --- |
 | GitHub | `GET /user/repos` | Read root contents | Check `permissions.push` and token write access | Check personal repository creation permission |
-| Bitbucket Cloud | `GET /2.0/repositories/{workspace}` | Read `/src` | Check membership in the workspace list filtered by `role=contributor` and token write access | Check workspace creation rights and token admin access |
+| Bitbucket Cloud | `GET /2.0/repositories/{workspace}` | Read `/src` | Check membership in the workspace list filtered by `role=contributor` and token write access | Check the token’s repository admin scope |
 | GitLab | `GET /api/v4/projects?membership=true` | Read repository files | Check default branch `can_push` and token write access | Check personal project creation rights and API access |
+
+For Bitbucket, `Create repository YES` confirms the token has `admin:repository:bitbucket`
+or `repository:admin`. Login does not request workspace permissions or create a test
+repository. Workspace policies can still prevent creation.
 
 Account rights alone cannot confirm token access. Permission checks cannot guarantee
 that a later push or creation will succeed.
