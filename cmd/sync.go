@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/rcopy/rcopy/pkg/clients"
@@ -150,7 +151,7 @@ func (j syncJob) execute(root *os.Root, accounts map[string]*syncAccount) error 
 	var failures []error
 	for _, dest := range j.destinations {
 		fmt.Printf("push %s to %s/%s\n", branch, dest, j.mirror())
-		if err := accounts[dest].push(dir, j.mirror(), branch); err != nil {
+		if err := accounts[dest].push(dir, dest, j.mirror(), branch); err != nil {
 			failures = append(failures, fmt.Errorf("%s -> %s/%s: %w", j.local, dest, j.mirror(), err))
 		}
 	}
@@ -198,28 +199,57 @@ func (j syncJob) update(root *os.Root, dir string, a *syncAccount) (string, erro
 	return branch, err
 }
 
-func (a *syncAccount) push(dir, name, branch string) error {
+func (a *syncAccount) push(dir, dest, name, branch string) error {
 	if a == nil {
 		return errors.New("destination provider unavailable")
 	}
-	remote := a.repos[strings.ToLower(name)]
-	if remote == "" {
-		fmt.Println("create private", name)
-		repo, err := a.provider.CreateRepo(name)
-		if err != nil {
-			return err
-		}
-		if !strings.EqualFold(repo.Name, name) {
-			return fmt.Errorf("provider returned unexpected mirror %q", repo.Name)
-		}
-		remote, err = a.remote(*repo)
-		if err != nil {
-			return err
-		}
-		a.repos[strings.ToLower(name)] = remote
+	remote, err := a.mirrorURL(name)
+	if err != nil {
+		return err
 	}
-	_, err := a.git(dir, "push", "--no-follow-tags", remote, "refs/remotes/origin/"+branch+":refs/heads/"+branch)
+	remotes, err := a.git(dir, "remote")
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(strings.Split(remotes, "\n"), dest) {
+		if _, err := a.git(dir, "remote", "add", dest, remote); err != nil {
+			return err
+		}
+	}
+	fetchURL, err := a.git(dir, "remote", "get-url", "--all", dest)
+	if err != nil {
+		return err
+	}
+	pushURL, err := a.git(dir, "remote", "get-url", "--push", "--all", dest)
+	if err != nil {
+		return err
+	}
+	if fetchURL != remote || pushURL != remote {
+		return fmt.Errorf("%s remote does not match destination", dest)
+	}
+	_, err = a.git(dir, "push", "--no-follow-tags", dest, "refs/remotes/origin/"+branch+":refs/heads/"+branch)
 	return err
+}
+
+func (a *syncAccount) mirrorURL(name string) (string, error) {
+	key := strings.ToLower(name)
+	if remote := a.repos[key]; remote != "" {
+		return remote, nil
+	}
+	fmt.Println("create private", name)
+	repo, err := a.provider.CreateRepo(name)
+	if err != nil {
+		return "", err
+	}
+	if !strings.EqualFold(repo.Name, name) {
+		return "", fmt.Errorf("provider returned unexpected mirror %q", repo.Name)
+	}
+	remote, err := a.remote(*repo)
+	if err != nil {
+		return "", err
+	}
+	a.repos[key] = remote
+	return remote, nil
 }
 
 func (a *syncAccount) git(dir string, args ...string) (string, error) {

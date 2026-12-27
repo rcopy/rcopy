@@ -20,7 +20,7 @@ path or a path relative to the workspace root with `--config`. The location of
 the configuration never changes where sync stores repositories.
 
 1. `rcopy sync --provider gh --dry-run` previews each source, destination mirror name, action,
-   and conflict without changing local files or remote repositories.
+   and configuration conflict. It does not inspect Git remotes or change files.
 2. `rcopy sync --provider gh` shows the same preview and asks for confirmation. Use `rcopy sync --provider gh --yes`
    for unattended runs.
 3. Clone each selected source once under `<provider>/repos/<original_repo_name>/`.
@@ -33,6 +33,28 @@ In the [workspace example](workspace.md#configuration-and-repository-selection),
 Keep local repositories between runs. Removing a configuration entry or clearing
 its destinations leaves existing copies untouched. If a source disappears, report
 the failure and preserve the local copy and remote mirrors.
+
+## Git remotes
+
+Each local clone keeps `origin` for the source. During sync, rcopy adds a remote
+for each configured destination using its full provider name. To inspect the
+[example workspace](workspace.md#configuration-and-repository-selection), run
+
+```sh
+git -C github/repos/dotfiles remote -v
+```
+
+Here, `origin` points to GitHub’s `dotfiles`. The `gitlab` and `bitbucket` remotes
+each point to `mirror_github_dotfiles` on their respective providers.
+Sync pushes the fetched default branch from `origin`, so local commits stay local.
+
+Before pushing, rcopy checks that the destination remote has exactly one fetch
+URL and one push URL, both matching the mirror URL. A mismatch leaves that
+remote unchanged. Sync reports the conflict and continues with other destinations.
+If `origin` points to a different source, sync skips the entire repository.
+
+Only destinations in the YAML file receive pushes. Removing a destination
+leaves both the local Git remote and the hosted mirror in place.
 
 ## First-iteration sync behavior
 

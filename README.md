@@ -156,6 +156,10 @@ By default, sync reads `<provider>/config.yaml`. Use `--config` to read another
 file. Local repositories always go under `<provider>/repos/` in the workspace.
 Use `--dry-run` to preview or `--yes` to skip confirmation.
 
+Each clone keeps `origin` for the source and [named Git remotes](docs/sync.md#git-remotes)
+for destinations such as `gitlab` and `bitbucket`. Only destinations listed in
+your configuration receive pushes.
+
 ## License
 
 rcopy is licensed under the [Apache License, Version 2.0](LICENSE).

@@ -23,5 +23,6 @@ are outside the current scope.
   - [Configuration and repository selection](workspace.md#configuration-and-repository-selection)
 - [Workspace synchronization](sync.md)
   - [Preview and execution](sync.md#preview-and-execution)
+  - [Git remotes](sync.md#git-remotes)
   - [Naming mirrored repositories](mirrors.md)
   - [Later considerations](sync.md#later-considerations)

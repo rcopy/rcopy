@@ -51,8 +51,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 	j := jobs[0]
 	local := filepath.Join(base, "github/repos/app")
 	source := &syncAccount{repos: map[string]string{"app": src}}
-	remote := "https://gitlab.com/user/" + j.mirror() + ".git"
-	target := &syncAccount{provider: mirrorProvider{remote: remote}, owner: "user", host: "gitlab.com", repos: map[string]string{}}
+	target := &syncAccount{repos: map[string]string{j.mirror(): dst}}
 	accounts := map[string]*syncAccount{"github": source, "gitlab": target}
 	git := func(dir string, args ...string) string {
 		t.Helper()
@@ -62,7 +61,6 @@ func TestSyncDefaultBranch(t *testing.T) {
 		}
 		return out
 	}
-	git(base, "config", "--global", "url."+dst+".insteadOf", remote)
 	git(base, "init", "-b", "trunk", src)
 	git(base, "init", "--bare", dst)
 	git(src, "commit", "--allow-empty", "-m", "first")
@@ -74,10 +72,12 @@ func TestSyncDefaultBranch(t *testing.T) {
 	if got := git(dst, "for-each-ref", "--format=%(refname)"); got != "refs/heads/trunk" {
 		t.Fatal(got)
 	}
-	if target.repos[j.mirror()] != remote {
-		t.Fatal("missing created mirror")
+	if git(local, "remote", "get-url", "gitlab") != dst || git(local, "remote", "get-url", "origin") != src {
+		t.Fatal("incorrect remotes")
 	}
-	target.provider = nil
+	if git(local, "rev-parse", "refs/remotes/gitlab/trunk") != git(src, "rev-parse", "HEAD") {
+		t.Fatal("missing destination tracking branch")
+	}
 	j.action = "fetch"
 	git(local, "commit", "--allow-empty", "-m", "local")
 	localHead := git(local, "rev-parse", "HEAD")
@@ -90,12 +90,54 @@ func TestSyncDefaultBranch(t *testing.T) {
 	if git(local, "rev-parse", "HEAD") != localHead || git(dst, "rev-parse", "trunk") != git(src, "rev-parse", "HEAD") {
 		t.Fatal("incorrect local or mirror commit")
 	}
-	git(local, "push", "--force", dst, "HEAD:refs/heads/trunk")
+	previous := git(dst, "rev-parse", "trunk")
+	git(src, "commit", "--allow-empty", "-m", "third")
+	bb := filepath.Join(base, "bitbucket")
+	git(base, "init", "--bare", bb)
+	accounts["bitbucket"] = &syncAccount{repos: map[string]string{j.mirror(): bb}}
+	j.destinations = []string{"bitbucket"}
+	if err := j.execute(root, accounts); err != nil {
+		t.Fatal(err)
+	}
+	if git(local, "remote", "get-url", "gitlab") != dst || git(dst, "rev-parse", "trunk") != previous {
+		t.Fatal("changed removed destination")
+	}
 	j.destinations = []string{"gitlab"}
+	other := filepath.Join(base, "other")
+	git(base, "init", "--bare", other)
+	for _, key := range []string{"remote.gitlab.url", "remote.gitlab.pushurl"} {
+		if key == "remote.gitlab.pushurl" {
+			git(local, "config", key, dst)
+			git(local, "config", "--add", key, other)
+		} else {
+			git(local, "config", key, other)
+		}
+		if err := j.execute(root, accounts); err == nil || !strings.Contains(err.Error(), "gitlab remote") {
+			t.Fatal(err)
+		}
+		if git(local, "config", key) != other || git(dst, "rev-parse", "trunk") != previous || git(other, "for-each-ref") != "" {
+			t.Fatal("changed conflicting destination")
+		}
+		git(local, "config", "--unset-all", key)
+		if key == "remote.gitlab.url" {
+			git(local, "config", key, dst)
+		}
+	}
+	git(local, "push", "--force", dst, "HEAD:refs/heads/trunk")
 	if err := j.execute(root, accounts); err == nil || !strings.Contains(err.Error(), "git push") {
 		t.Fatal(err)
 	}
 	if git(dst, "rev-parse", "trunk") != localHead {
 		t.Fatal("overwrote diverged mirror")
+	}
+}
+
+func TestCreatedMirrorURL(t *testing.T) {
+	const name = "mirror_github_app"
+	const remote = "https://gitlab.com/user/" + name + ".git"
+	target := &syncAccount{provider: mirrorProvider{remote: remote}, owner: "user", host: "gitlab.com", repos: map[string]string{}}
+	got, err := target.mirrorURL(name)
+	if err != nil || got != remote || target.repos[name] != remote {
+		t.Fatalf("created mirror: %q, %v", got, err)
 	}
 }
