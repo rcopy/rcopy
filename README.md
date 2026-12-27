@@ -52,6 +52,9 @@ with all required fields in the OS keychain, it creates `<provider>/repos/`. Run
 again after adding credentials to create missing directories. Existing files and
 repositories are preserved. No repositories are cloned or configuration files generated.
 
+The root `.gitignore` excludes each provider’s `repos/` directory so you can track
+the configuration files in Git. Reruns append missing rules without replacing your own.
+
 See the [workspace workflow](docs/doc.md#workspace-workflow) for the directory layout.
 The current `sync` command does not use this workspace.
 

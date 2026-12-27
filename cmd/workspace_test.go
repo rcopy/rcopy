@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -30,10 +31,13 @@ func TestWorkspaceInit(t *testing.T) {
 		}
 	}
 	initWorkspace()
-	entries, err := os.ReadDir(".")
-	if err != nil || len(entries) != 1 || entries[0].Name() != ".rcopy-workspace" {
-		t.Fatalf("entries %v, error %v", entries, err)
+	checkIgnore := func(want string) {
+		t.Helper()
+		if data, err := os.ReadFile(".gitignore"); err != nil || string(data) != want {
+			t.Fatalf(".gitignore = %q, error %v", data, err)
+		}
 	}
+	checkIgnore("")
 	if data, err := os.ReadFile(".rcopy-workspace"); err != nil || len(data) != 0 {
 		t.Fatalf("expected empty marker: %v", err)
 	}
@@ -42,6 +46,7 @@ func TestWorkspaceInit(t *testing.T) {
 	credentials["gitlab.token"] = "token"
 	credentials["bitbucket.token"] = "token"
 	initWorkspace()
+	checkIgnore("/github/repos/\n/gitlab/repos/\n")
 	if _, err := os.Stat("bitbucket"); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("incomplete credentials: %v", err)
 	}
@@ -50,10 +55,21 @@ func TestWorkspaceInit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := os.WriteFile(".gitignore", []byte("/github/repos/\r\n/gitlab/repos/\r\n# custom\n*.log"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	delete(credentials, "github.token")
 	credentials["bitbucket.username"] = "team"
 	initWorkspace()
 	initWorkspace()
+	checkIgnore("/github/repos/\r\n/gitlab/repos/\r\n# custom\n*.log\n/bitbucket/repos/\n")
+	if err := exec.Command("git", "init", "-q").Run(); err != nil {
+		t.Fatal(err)
+	}
+	ignored, err := exec.Command("git", "-c", "core.excludesFile=/dev/null", "check-ignore", "github/repos/local", "github/config.yaml", "bitbucket/repos/example").Output()
+	if err != nil || string(ignored) != "github/repos/local\nbitbucket/repos/example\n" {
+		t.Fatalf("ignored %q, error %v", ignored, err)
+	}
 	for _, name := range []string{"github/repos", "gitlab/repos", "bitbucket/repos"} {
 		if info, err := os.Stat(name); err != nil || !info.IsDir() {
 			t.Fatalf("%s: %v", name, err)

@@ -180,6 +180,7 @@ With only GitHub and GitLab credentials, the initial layout is:
 
 ```text
 ~/repositories/
+├── .gitignore
 ├── .rcopy-workspace
 ├── github/
 │   └── repos/
@@ -187,8 +188,13 @@ With only GitHub and GitLab credentials, the initial layout is:
     └── repos/
 ```
 
+Create a root `.gitignore` even when no providers are available. For each initialized
+provider, add a rule such as `/github/repos/`. This keeps local clones out of Git
+while allowing `github/config.yaml` and other provider configurations to be tracked.
+Reruns append only missing rules and preserve existing entries and comments.
+
 Initialization is idempotent. A rerun requires the existing `.rcopy-workspace`
-marker and creates only missing directories. It preserves existing configuration files,
+marker and adds missing directories and ignore rules. It preserves existing configuration files,
 local repositories, and unrelated files. Removing credentials never removes a
 provider directory. To add Bitbucket later, run these commands from the same root.
 

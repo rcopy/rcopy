@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 func runWorkspace(args []string) error {
@@ -72,9 +73,54 @@ nextProvider:
 			return err
 		}
 	}
+	if err := updateWorkspaceGitignore(root, providers); err != nil {
+		return err
+	}
 	fmt.Println("Workspace initialized in the current directory.")
 	for _, provider := range providers {
 		fmt.Println("  " + provider + "/repos/")
 	}
 	return nil
+}
+
+func updateWorkspaceGitignore(root *os.Root, providers []string) error {
+	const name = ".gitignore"
+	var existing string
+	info, err := root.Lstat(name)
+	if err == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s must be a regular file", name)
+		}
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return err
+		}
+		existing = string(data)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	lines := strings.Split(strings.ReplaceAll(existing, "\r\n", "\n"), "\n")
+	var addition string
+	for _, provider := range providers {
+		rule := "/" + provider + "/repos/"
+		if !slices.Contains(lines, rule) {
+			addition += rule + "\n"
+		}
+	}
+	if addition == "" && info != nil {
+		return nil
+	}
+	if existing != "" && !strings.HasSuffix(existing, "\n") {
+		addition = "\n" + addition
+	}
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.WriteString(addition); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
