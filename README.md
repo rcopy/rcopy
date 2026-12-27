@@ -20,6 +20,7 @@ Keep working in the source repository and treat the mirrors as read-only replica
   - [`workspace init`](#workspace-init)
   - [`list`](#list)
   - [`sync`](#sync)
+- [Development](#development)
 - [License](#license)
 
 ## Installation
@@ -159,6 +160,20 @@ Use `--dry-run` to preview or `--yes` to skip confirmation.
 Each clone keeps `origin` for the source and [named Git remotes](docs/sync.md#git-remotes)
 for destinations such as `gitlab` and `bitbucket`. Only destinations listed in
 your configuration receive pushes.
+
+## Development
+
+From the checkout root, run `go run ./cmd/rcopy --help` to try the CLI.
+`make build` writes `./rcopy`. Run `make check` to build and test all packages.
+
+| Directory | Responsibility |
+| --- | --- |
+| `cmd/rcopy` | Command dispatch, flags, prompts, and output |
+| `internal/keychain` | Credential storage and retrieval |
+| `internal/provider` | Hosting APIs, authentication, and permission checks |
+| `internal/workspace` | Workspace initialization, validation, and YAML files |
+| `internal/mirror` | Planning and executing repository synchronization |
+| `internal/git` | Cloning, fetching, managing remotes, and pushing |
 
 ## License
 
