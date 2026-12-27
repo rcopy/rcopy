@@ -54,8 +54,8 @@ func main() {
 }
 
 func Help() string {
-	return `
-rcopy lists repositories and prepares workspaces for GitHub, GitLab, and Bitbucket.
+	return `rcopy backs up the default branch of each Git repository you select
+by creating and updating mirrors on GitHub, GitLab, and Bitbucket Cloud.
 
 Usage:
   rcopy <command> [options]
@@ -73,7 +73,6 @@ Commands:
                                             List repositories and optionally export a YAML sync configuration
 
   sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run]
-                                            Synchronize one source provider from the workspace root
-
+                                            Update mirrors for one source provider from the workspace root
 `
 }
