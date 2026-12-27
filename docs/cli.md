@@ -38,8 +38,10 @@ storage details do not become part of the sync configuration.
 rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
 ```
 
-- `list` shows repositories from configured providers. With `--provider`, it shows repositories
-  from only that provider; without it, it shows repositories from all configured providers.
+- `list` uses only the OS keychain. With `--provider`, it reads credentials for that provider
+  alone. Without it, it queries every provider with complete credentials, skipping incomplete
+  entries. Missing credentials for an explicit provider or an empty provider selection cause
+  an error. No workspace or configuration file is required. Clone URLs use HTTPS.
   Output defaults to aligned text columns; `--format json` emits an array of shared objects with
   `provider`, `name`, and `clone_url` fields.
 - `--output <file>` also writes a new YAML sync configuration with one entry per listed

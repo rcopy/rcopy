@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,7 +11,6 @@ import (
 	"text/tabwriter"
 
 	"github.com/rcopy/rcopy/pkg/clients"
-	"github.com/rcopy/rcopy/pkg/util"
 	"gopkg.in/yaml.v2"
 )
 
@@ -72,28 +70,17 @@ func runList(args []string) error {
 		return fmt.Errorf("--format must be text or json")
 	}
 
-	config, err := util.LoadConfig()
-	config, err = listConfig(*provider, config, err)
+	providers, err := configuredProviders(*provider)
 	if err != nil {
 		return err
 	}
-	secrets, err := loadCredentials(config)
-	if err != nil {
-		return err
+	if len(providers) == 0 {
+		if *provider != "" {
+			return fmt.Errorf("missing credentials for %s; run rcopy keychain set --provider %s", *provider, *provider)
+		}
+		return fmt.Errorf("no providers have complete credentials; run rcopy keychain set --provider <github|gitlab|bitbucket>")
 	}
-	return listRepositories(*provider, *format, *outputPath, config, secrets, resolveProvider, os.Stdout)
-}
-
-func listConfig(provider string, config *util.Config, loadErr error) (*util.Config, error) {
-	if loadErr == nil {
-		return config, nil
-	}
-	if provider != "" && errors.Is(loadErr, os.ErrNotExist) {
-		return &util.Config{RepositoryProviders: map[string]util.ConfigRepo{
-			provider: {Prototype: "http"},
-		}}, nil
-	}
-	return nil, fmt.Errorf("cannot load config from %q: %w", util.ConfigFileName(), loadErr)
+	return listRepositories(providers, *format, *outputPath, resolveProvider, os.Stdout)
 }
 
 type listedRepo struct {
@@ -102,28 +89,15 @@ type listedRepo struct {
 	CloneURL string `json:"clone_url"`
 }
 
-func listRepositories(provider, format, outputPath string, config *util.Config, secrets *util.Secrets,
-	createProvider func(string, string, *util.Secrets) clients.RepositoryProvider, output io.Writer) error {
-	providerNames := make([]string, 0, len(config.RepositoryProviders))
-	for name := range config.RepositoryProviders {
-		providerNames = append(providerNames, name)
-	}
-	sort.Strings(providerNames)
-	if provider != "" {
-		if _, ok := config.RepositoryProviders[provider]; !ok {
-			return fmt.Errorf("provider %q is not configured", provider)
-		}
-		providerNames = []string{provider}
-	}
-
+func listRepositories(providers []providerCredentials, format, outputPath string,
+	createProvider func(providerCredentials) clients.RepositoryProvider, output io.Writer) error {
 	listed := []listedRepo{}
-	for _, name := range providerNames {
-		cfg := config.RepositoryProviders[name]
-		repos, err := createProvider(name, cfg.Prototype, secrets).GetRepos()
+	for _, credentials := range providers {
+		name := credentials.provider
+		repos, err := createProvider(credentials).GetRepos()
 		if err != nil {
 			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
 		}
-		sort.Slice(repos, func(i, j int) bool { return repos[i].Name < repos[j].Name })
 		for _, repo := range repos {
 			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, CloneURL: repo.CloneURL})
 		}
@@ -187,56 +161,19 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 	return w.Flush()
 }
 
-func loadCredentials(config *util.Config) (*util.Secrets, error) {
-	secrets := util.Secrets{}
-	fileSecrets, err := util.LoadSecrets()
-	if err == nil {
-		secrets = *fileSecrets
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	for provider := range config.RepositoryProviders {
-		fields, ok := providerFields[provider]
-		if !ok {
-			continue
-		}
-		secret := secrets[provider]
-		for _, field := range fields {
-			value, err := getCredential(provider, field)
-			if err != nil {
-				return nil, err
-			}
-			if value == "" {
-				continue
-			}
-			switch field {
-			case "token":
-				secret.Token = value
-			case "username":
-				secret.User = value
-			}
-		}
-		secrets[provider] = secret
-	}
-	return &secrets, nil
-}
-
-func resolveProvider(provider, prototype string, secrets *util.Secrets) clients.RepositoryProvider {
-	secret := (*secrets)[provider]
-
-	switch provider {
+func resolveProvider(credentials providerCredentials) clients.RepositoryProvider {
+	var factory clients.RepositoryProviderFactory
+	switch credentials.provider {
 	case "github":
-		return clients.GitHubFactoryInstance.Create(
-			secret.User, secret.Token, prototype)
+		factory = &clients.GitHubFactoryInstance
 	case "gitlab":
-		return clients.GitLabFactoryInstance.Create(
-			secret.User, secret.Token, prototype)
+		factory = &clients.GitLabFactoryInstance
 	case "bitbucket":
-		return clients.BitBucketFactoryInstance.Create(
-			secret.User, secret.Token, prototype)
+		factory = &clients.BitBucketFactoryInstance
 	default:
-		panic(fmt.Sprintf("Hosting provider '%v' yet not implemented", provider))
+		panic("unknown provider: " + credentials.provider)
 	}
+	return factory.Create(credentials.username, credentials.token, "http")
 }
 
 func Help() string {
