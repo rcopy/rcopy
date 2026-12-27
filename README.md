@@ -14,23 +14,35 @@
 
 ## Overview
 
-`rcopy` is a command line tool for synchronizing Git repositories across GitHub, GitLab, and
-Bitbucket. Its configuration identifies the repositories hosted by each provider. During sync,
-repositories listed under each provider are copied to the other configured providers.
+Use `rcopy` to check credentials, list repositories, and copy repositories between
+GitHub, GitLab, and Bitbucket Cloud. The current [sync command](#sync) uses a
+provider-based `.config` and pushes `master` to same-name repositories.
 
 ## Setup
 
-1. Save credentials for each provider in the OS keychain with
-   `rcopy keychain set --provider <github|gitlab|bitbucket>`.
-2. Create `.config` from `.config_template` and set the providers, repositories, clone protocol,
-   storage path, and initialization strategy.
+After [installation](#installation), try one provider without creating a configuration file.
 
-The CLI uses keychain credentials when available. An existing `.secret` file is supported as a
-fallback. See [Keychain](docs/keychain.md) for credential commands and provider requirements.
+```sh
+rcopy keychain set --provider github
+rcopy auth login --provider gh
+rcopy list --provider gh
+```
+
+GitHub and GitLab store a token in the OS keychain. Bitbucket also stores a username
+used as the workspace slug. See [Keychain](docs/keychain.md) for credential requirements.
+
+For multi-provider listing or synchronization, copy [.config_template](.config_template)
+to `.config` in the checkout root and replace the placeholders. Run these commands
+from the checkout or a subdirectory. `list` and `sync` read an optional `.secret`
+from the same root. Nonempty keychain values override the corresponding file fields.
+`auth login` uses only the keychain.
 
 ## Commands
 
-Run `rcopy --help` to print the command summary.
+Run `rcopy --help` to print the command summary. Wherever `--provider` is accepted,
+matching ignores case and accepts letters in order if they uniquely identify a provider.
+For example, `GH`, `gl`, and `bb` work. `git` is ambiguous and returns an unknown provider error.
+Use full lowercase names in configuration files.
 
 ### `list`
 
@@ -38,14 +50,30 @@ Run `rcopy --help` to print the command summary.
 rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
 ```
 
-Lists repository names and clone URLs from configured providers. `--provider` limits the output
-to one provider. Listing one provider can work without `.config`; listing all providers requires
-it. Output is a table by default. JSON output contains `provider`, `name`, and `clone_url` fields.
+Lists all repositories returned by each selected provider, including repositories
+outside the configured sync list. Without `--provider`, all providers in `.config`
+are queried. With `--provider`, the provider must appear in `.config` if that file
+exists. Without a config file, a single-provider listing defaults to HTTP clone URLs.
 
-Use `rcopy list --provider gh --output repos.yaml` to also export a new YAML file for the
-upcoming sync command. Each listed repository starts with `destinations: []` for you to edit.
-Omit `--provider` to include all configured providers. The command refuses to overwrite an
-existing file. Keep the export separate from the current `.config`.
+The default output is a table. `--format json` prints an array of objects with
+`provider`, `name`, and `clone_url` fields.
+
+```sh
+rcopy list --provider gh --output repos.yaml
+```
+
+`--output` also writes a new YAML file with one entry per listed repository.
+It preserves the terminal output and refuses to overwrite an existing file.
+
+```yaml
+repos:
+- name: dotfiles
+  source: github
+  destinations: []
+```
+
+Fill in the destinations manually for the [planned sync workflow](docs/doc.md#configuration-and-repository-selection).
+The current `sync` command cannot read this export. Keep it separate from `.config`.
 
 ### `plan`
 
@@ -61,9 +89,25 @@ This command is a placeholder and is not implemented yet.
 rcopy sync
 ```
 
-Runs synchronization using `.config`: it clones each configured repository from its provider,
-creates the repository on the other configured providers, and pushes the repository there. The
-configured storage path is cleared and recreated during a run.
+**Warning:** `sync` deletes and recreates the entire `storage.path` directory without
+confirmation. Use an existing, dedicated scratch directory with an absolute path.
+The `cleanup` strategy also deletes existing destination repositories before recreating
+them. Review the configuration before running. The CLI currently ignores arguments
+after `sync`, including `--yes` and `--help`.
+
+For every repository listed under `providers.<provider>.repos` in `.config`, the
+command clones from that provider and targets every other configured provider.
+It uses the original repository name on each destination. It does not add a
+`mirror_` prefix or read per-repository destinations.
+
+- Set `init.name` to `newif` to reuse existing repositories and create missing ones.
+- Set each provider's `prototype` to `ssh` or `http` for cloning. Pushes always use SSH.
+  Configure Git and SSH access separately from the API tokens.
+- For GitHub and GitLab destinations, supply the account name in `.secret` under
+  `github.user` or `gitlab.user` to build the SSH remote URL.
+
+The command runs `git push -u <provider> master`. A clone with only a local `main`
+branch will fail at this step. Other branches and tags are not explicitly pushed.
 
 ### `auth`
 
@@ -71,7 +115,14 @@ configured storage path is cleared and recreated during a run.
 rcopy auth login --provider <github|gitlab|bitbucket>
 ```
 
-Checks the selected provider credentials stored in the OS keychain by making an API request.
+Authenticates with the stored credentials and reports granted scopes when available,
+token expiration, and repository list, read, write, and creation checks. Bitbucket
+expiration is reported as `unavailable`. Expiration is informational.
+
+`Token ready: YES` requires all four checks to pass. A successful login can still
+report `Token ready: NO` and exit successfully if a permission is denied or cannot
+be confirmed. The checks do not push changes, create repositories, or test SSH access.
+See [repository permission checks](docs/doc.md#repository-permission-checks) for details.
 
 ### `keychain`
 
