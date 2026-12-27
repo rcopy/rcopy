@@ -41,7 +41,7 @@ func runKeychain(args []string) error {
 	}
 	flags := flag.NewFlagSet("keychain "+action, flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	provider := flags.String("provider", "", "github, gitlab, or bitbucket")
+	provider := providerFlag(flags)
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}

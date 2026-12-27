@@ -12,15 +12,15 @@ func runAuth(args []string) error {
 	}
 	flags := flag.NewFlagSet("auth login", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
-	provider := flags.String("provider", "", "github, gitlab, or bitbucket")
+	provider := providerFlag(flags)
 	if err := flags.Parse(args[1:]); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %v", flags.Args())
 	}
-	if *provider != "github" && *provider != "gitlab" && *provider != "bitbucket" {
-		return fmt.Errorf("auth login supports --provider github, gitlab, or bitbucket")
+	if *provider == "" {
+		return fmt.Errorf("--provider is required for auth login")
 	}
 	providerName := "GitHub"
 	if *provider == "gitlab" {

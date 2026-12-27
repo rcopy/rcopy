@@ -117,7 +117,7 @@ func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 
 func TestRunListRejectsInvalidProvider(t *testing.T) {
 	err := runList([]string{"--provider", "github-enterprise"})
-	if err == nil || !strings.Contains(err.Error(), "--provider must be github, gitlab, or bitbucket") {
+	if err == nil || !strings.Contains(err.Error(), `unknown provider "github-enterprise"`) {
 		t.Fatalf("runList error = %v", err)
 	}
 }

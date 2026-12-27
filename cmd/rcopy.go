@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -61,16 +60,13 @@ func main() {
 
 func runList(args []string) error {
 	flags := flag.NewFlagSet("list", flag.ContinueOnError)
-	provider := flags.String("provider", "", "github, gitlab, or bitbucket")
+	provider := providerFlag(flags)
 	format := flags.String("format", "text", "text or json")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %s", strings.Join(flags.Args(), " "))
-	}
-	if *provider != "" && !slices.Contains([]string{"github", "gitlab", "bitbucket"}, *provider) {
-		return fmt.Errorf("--provider must be github, gitlab, or bitbucket")
 	}
 	if *format != "text" && *format != "json" {
 		return fmt.Errorf("--format must be text or json")

@@ -32,7 +32,9 @@ rcopy auth login --provider <github|gitlab|bitbucket>
 ```
 
 - `--provider` is required for every provider-specific keychain or auth command. It accepts
-  `github`, `gitlab`, or `bitbucket`.
+  `github`, `gitlab`, or `bitbucket`. All commands, including `list`, ignore case and accept
+  letters in order when they identify one provider. For example, `GH`, `gl`, and `bb` work.
+  Ambiguous inputs such as `git` and unmatched inputs return an unknown provider error.
 - `keychain set` securely prompts for and stores the selected provider's credential fields in the
   OS keychain. It must not put secret values in command arguments or shell history.
 - `keychain status` reports whether the required fields are stored, without displaying their
