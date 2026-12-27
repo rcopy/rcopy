@@ -51,13 +51,6 @@ func main() {
 		}
 		return
 	}
-	if os.Args[1] == "plan" {
-		if err := runPlan(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
 	if os.Args[1] == "list" {
 		if err := runList(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -65,7 +58,7 @@ func main() {
 		}
 		return
 	}
-	fmt.Fprintf(os.Stderr, "unknown command %q; use keychain, auth, workspace, list, plan, or sync\n", os.Args[1])
+	fmt.Fprintf(os.Stderr, "unknown command %q; use keychain, auth, workspace, list, or sync\n", os.Args[1])
 	os.Exit(2)
 }
 
@@ -208,8 +201,6 @@ Commands:
 
   list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
                                             List repositories and optionally export a YAML sync configuration
-
-  plan --dry-run                            Preview workspace synchronization offline
 
   sync [--yes | --dry-run]                  Synchronize workspace repositories
 

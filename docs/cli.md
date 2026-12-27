@@ -52,7 +52,7 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--outp
 
 ## Preview synchronization
 
-Run `rcopy plan --dry-run` anywhere inside a [workspace](workspace.md). It reads
+Run `rcopy sync --dry-run` anywhere inside a [workspace](workspace.md). It reads
 each provider’s `config.yaml` under the nearest `.rcopy-workspace` marker and
 skips repositories with no destinations. It shows a clone for a missing local
 directory or a fetch for an existing directory, followed by each default branch push.
@@ -65,7 +65,6 @@ are silently skipped.
 The preview runs offline without credentials or writes. It assumes existing
 directories are clones and shows private mirror creation as conditional.
 It cannot verify remote names, permissions, or Git history.
-Running `rcopy plan` without `--dry-run` returns a “not implemented” error.
 
 ## Synchronize repositories
 

@@ -93,10 +93,10 @@ repos:
 
 Fill in the destinations manually in the [workspace configuration](docs/workspace.md#configuration-and-repository-selection).
 
-### `plan`
+### `sync`
 
-Run `rcopy plan --dry-run` inside the workspace for an [offline preview](docs/cli.md#preview-synchronization).
-Execution is not implemented.
+Run `rcopy sync --dry-run` inside the workspace for an [offline preview](docs/cli.md#preview-synchronization).
+Run `rcopy sync` to confirm and execute the preview, or `rcopy sync --yes` to skip confirmation.
 
 ### `auth`
 

@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"maps"
 	"os"
@@ -12,26 +11,6 @@ import (
 
 	"gopkg.in/yaml.v2"
 )
-
-func runPlan(args []string) error {
-	flags := flag.NewFlagSet("plan", flag.ContinueOnError)
-	dryRun := flags.Bool("dry-run", false, "preview workspace synchronization offline")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	if flags.NArg() != 0 {
-		return fmt.Errorf("unexpected arguments: %s", strings.Join(flags.Args(), " "))
-	}
-	if !*dryRun {
-		return fmt.Errorf("plan execution is not implemented; use rcopy plan --dry-run")
-	}
-	plan, err := workspacePlan()
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Print(plan)
-	return err
-}
 
 func openWorkspace() (*os.Root, error) {
 	dir, err := os.Getwd()
@@ -55,19 +34,6 @@ func openWorkspace() (*os.Root, error) {
 		}
 		dir = parent
 	}
-}
-
-func workspacePlan() (string, error) {
-	root, err := openWorkspace()
-	if err != nil {
-		return "", err
-	}
-	defer root.Close()
-	jobs, err := readPlan(root)
-	if err != nil {
-		return "", err
-	}
-	return preview(jobs), nil
 }
 
 type syncJob struct {

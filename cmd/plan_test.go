@@ -6,19 +6,14 @@ import (
 	"testing"
 )
 
-func TestPlanRequiresDryRun(t *testing.T) {
+func TestSyncDryRunRequiresWorkspace(t *testing.T) {
 	t.Chdir(t.TempDir())
-	for _, args := range [][]string{nil, {"--dry-run=false"}} {
-		if err := runPlan(args); err == nil || !strings.Contains(err.Error(), "not implemented") {
-			t.Fatalf("%v: %v", args, err)
-		}
-	}
-	if err := runPlan([]string{"--dry-run"}); err == nil || !strings.Contains(err.Error(), ".rcopy-workspace") {
+	if err := runSync([]string{"--dry-run"}); err == nil || !strings.Contains(err.Error(), ".rcopy-workspace") {
 		t.Fatalf("missing workspace: %v", err)
 	}
 }
 
-func TestPlanDryRun(t *testing.T) {
+func TestSyncDryRun(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.MkdirAll("github/repos/existing", 0700); err != nil {
 		t.Fatal(err)
@@ -39,7 +34,7 @@ func TestPlanDryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir("github/repos")
-	plan, err := workspacePlan()
+	plan, err := captureOutput(t, func() error { return runSync([]string{"--dry-run"}) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +52,7 @@ fetch github/repos/existing
 	}
 }
 
-func TestPlanRejectsConflicts(t *testing.T) {
+func TestSyncDryRunRejectsConflicts(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.Mkdir("github", 0700); err != nil {
 		t.Fatal(err)
@@ -69,7 +64,7 @@ func TestPlanRejectsConflicts(t *testing.T) {
 		if err := os.WriteFile("github/config.yaml", []byte("repos: [{"+entry+"}]"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := runPlan([]string{"--dry-run"}); err == nil {
+		if err := runSync([]string{"--dry-run"}); err == nil {
 			t.Errorf("accepted %s", entry)
 		}
 	}

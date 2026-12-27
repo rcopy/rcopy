@@ -1,6 +1,6 @@
 # Workspace workflow
 
-`rcopy workspace init` creates the directory layout. `rcopy plan --dry-run` previews
+`rcopy workspace init` creates the directory layout. `rcopy sync --dry-run` previews
 [synchronization](sync.md) from the workspace root or any subdirectory.
 
 ## Initialize the current directory
