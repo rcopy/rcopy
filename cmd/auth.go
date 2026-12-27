@@ -7,24 +7,6 @@ import (
 	"os"
 )
 
-var checkGitHubToken = func(token string) error {
-	req, err := http.NewRequest(http.MethodGet, "https://api.github.com/user", nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("request to GitHub failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("GitHub rejected the token (HTTP %d)", resp.StatusCode)
-	}
-	return nil
-}
-
 var checkGitLabToken = func(token string) error {
 	req, err := http.NewRequest(http.MethodGet, "https://gitlab.com/api/v4/user", nil)
 	if err != nil {
@@ -107,13 +89,10 @@ func runAuth(args []string) error {
 	if token == "" {
 		return fmt.Errorf("%s token is not set; run rcopy keychain set --provider %s", providerName, *provider)
 	}
-	var check func(string) error
 	if *provider == "github" {
-		check = checkGitHubToken
-	} else {
-		check = checkGitLabToken
+		return loginGitHub(token)
 	}
-	if err := check(token); err != nil {
+	if err := checkGitLabToken(token); err != nil {
 		return fmt.Errorf("%s authentication failed: %w", providerName, err)
 	}
 	fmt.Printf("%s authentication successful\n", providerName)
