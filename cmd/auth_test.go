@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-type githubTransport func(*http.Request) (*http.Response, error)
+type authTransport func(*http.Request) (*http.Response, error)
 
-func (f githubTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+func (f authTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f(r)
 }
 
@@ -42,7 +42,7 @@ func TestGitHubLoginPermissions(t *testing.T) {
 				}
 				return token, nil
 			}
-			http.DefaultTransport = githubTransport(func(r *http.Request) (*http.Response, error) {
+			http.DefaultTransport = authTransport(func(r *http.Request) (*http.Response, error) {
 				if r.Method != "GET" || r.URL.Host != "api.github.com" || r.Header.Get("Authorization") != "Bearer "+token {
 					t.Fatalf("unexpected request %s %s", r.Method, r.URL)
 				}
@@ -116,36 +116,89 @@ func TestAuthLoginChecksStoredGitLabToken(t *testing.T) {
 	}
 }
 
-func TestAuthLoginChecksStoredBitbucketCredentials(t *testing.T) {
-	originalGet, originalCheck := keychainGet, checkBitbucketToken
-	t.Cleanup(func() {
-		keychainGet = originalGet
-		checkBitbucketToken = originalCheck
-	})
+func testProviderLogin(t *testing.T, provider string, transport authTransport) (string, error) {
+	t.Helper()
+	get, rt := keychainGet, http.DefaultTransport
+	t.Cleanup(func() { keychainGet, http.DefaultTransport = get, rt })
 	keychainGet = func(service, key string) (string, error) {
-		if service != keychainService {
-			t.Fatalf("keychain service = %q", service)
-		}
-		switch key {
-		case "bitbucket.username":
-			return "test-workspace", nil
-		case "bitbucket.token":
+		if service == keychainService && key == provider+".token" {
 			return "test-token", nil
-		default:
-			t.Fatalf("unexpected keychain key %q", key)
-			return "", nil
+		}
+		if provider == "bitbucket" && key == "bitbucket.username" {
+			return "team", nil
+		}
+		t.Fatalf("unexpected key %s", key)
+		return "", nil
+	}
+	http.DefaultTransport = transport
+	return captureOutput(t, func() error { return runAuth([]string{"login", "--provider", provider}) })
+}
+
+func checkReport(t *testing.T, out, provider, list, read, write, create, ready string) {
+	t.Helper()
+	normalized := strings.Join(strings.Fields(out), " ")
+	for _, want := range []string{provider + " authentication successful", "List repositories " + list, "Read repository " + read, "Write to repository " + write, "Create repository " + create} {
+		if !strings.Contains(normalized, want) {
+			t.Errorf("missing %q in %s", want, out)
 		}
 	}
-	checkBitbucketToken = func(username, token string) error {
-		if username != "test-workspace" || token != "test-token" {
-			t.Fatalf("checked credentials = %q/%q", username, token)
-		}
-		return nil
+	if !strings.HasSuffix(out, "Token ready: "+ready+"\n") || strings.Contains(out, "test-token") {
+		t.Error(out)
 	}
-	output, err := captureOutput(t, func() error {
-		return runAuth([]string{"login", "--provider", "bitbucket"})
-	})
-	if err != nil || !strings.Contains(output, "Bitbucket authentication successful") {
-		t.Fatalf("runAuth error=%v output=%q", err, output)
+}
+
+func TestBitbucketLoginPermissions(t *testing.T) {
+	const all = "repository:write, repository:admin"
+	for _, tc := range []struct{ name, scopes, role, read, write, create, ready string }{
+		{"ready", all, "owner", "YES", "YES", "YES", "YES"},
+		{"member", all, "member", "YES", "YES", "NO", "NO"},
+		{"missing scopes", "", "owner", "YES", "NO", "NO", "NO"},
+		{"no push", all, "owner", "YES", "NO", "YES", "NO"},
+		{"empty", all, "owner", "NO", "NO", "YES", "NO"},
+		{"read denied", all, "owner", "NO", "YES", "YES", "NO"},
+		{"rejected", "", "", "", "", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := testProviderLogin(t, "bitbucket", func(r *http.Request) (*http.Response, error) {
+				if r.Method != "GET" || r.URL.Host != "api.bitbucket.org" || r.Header.Get("Authorization") != "Bearer test-token" {
+					t.Fatal(r.URL)
+				}
+				status, body := 200, "{}"
+				switch r.URL.Path {
+				case "/2.0/repositories/team":
+					body = `{"values":[{"slug":"demo","mainbranch":{"name":"main"}}]}`
+					if tc.name == "rejected" {
+						status = 401
+					}
+					if tc.name == "empty" || tc.name == "no push" && r.URL.Query().Get("role") == "contributor" {
+						body = `{"values":[]}`
+					}
+				case "/2.0/repositories/team/demo/src/main/":
+					if tc.name == "read denied" {
+						status = 403
+					}
+				case "/2.0/user/workspaces/team/permission":
+					body = `{"permission":"` + tc.role + `"}`
+				default:
+					t.Fatal(r.URL)
+				}
+				h := http.Header{}
+				h.Set("X-OAuth-Scopes", tc.scopes)
+				return &http.Response{StatusCode: status, Header: h, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+			if tc.name == "rejected" {
+				if err == nil || out != "" {
+					t.Fatal(err, out)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkReport(t, out, "Bitbucket", "YES", tc.read, tc.write, tc.create, tc.ready)
+			if !strings.Contains(out, "repository:admin") {
+				t.Error(out)
+			}
+		})
 	}
 }

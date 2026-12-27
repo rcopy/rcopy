@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,26 +8,7 @@ import (
 )
 
 func githubGet(token, path string, result any) (http.Header, error) {
-	req, err := http.NewRequest(http.MethodGet, "https://api.github.com"+path, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("request to GitHub failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	if result != nil {
-		if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
-			return nil, fmt.Errorf("invalid GitHub response: %w", err)
-		}
-	}
-	return resp.Header, nil
+	return authGet("https://api.github.com"+path, http.Header{"Authorization": {"Bearer " + token}, "Accept": {"application/vnd.github+json"}}, result)
 }
 
 func loginGitHub(token string) error {
@@ -39,11 +19,8 @@ func loginGitHub(token string) error {
 	fmt.Println("GitHub authentication successful")
 	scopes := headers.Get("X-OAuth-Scopes")
 	grantReason := "private repository scope not confirmed"
-	for scope := range strings.SplitSeq(scopes, ",") {
-		if strings.TrimSpace(scope) == "repo" {
-			grantReason = ""
-			break
-		}
+	if hasScope(scopes, "repo") {
+		grantReason = ""
 	}
 	if scopes != "" {
 		fmt.Println("Granted scopes:", scopes)
@@ -85,20 +62,11 @@ func loginGitHub(token string) error {
 		}
 	}
 
-	fmt.Printf("%-22s %-7s %s\n", "Capability", "Result", "Required scope or permission")
-	ready := "YES"
-	printCheck := func(name, scope, reason string) {
-		result := "YES"
-		if reason != "" {
-			result, ready = "NO", "NO"
-			scope += " — " + reason
-		}
-		fmt.Printf("%-22s %-7s %s\n", name, result, scope)
-	}
-	printCheck("List repositories", listScope, listReason)
-	printCheck("Read repository", readScope, readReason)
-	printCheck("Write to repository", writeScope, writeReason)
-	printCheck("Create repository", createScope, grantReason)
-	fmt.Println("Token ready:", ready)
+	printPermissions(
+		permission{listScope, listReason},
+		permission{readScope, readReason},
+		permission{writeScope, writeReason},
+		permission{createScope, grantReason},
+	)
 	return nil
 }

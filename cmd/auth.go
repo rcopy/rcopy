@@ -24,24 +24,6 @@ var checkGitLabToken = func(token string) error {
 	return nil
 }
 
-var checkBitbucketToken = func(username, token string) error {
-	req, err := http.NewRequest(http.MethodGet, "https://api.bitbucket.org/2.0/repositories/"+username, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/json")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("request to Bitbucket failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("Bitbucket rejected the token (HTTP %d)", resp.StatusCode)
-	}
-	return nil
-}
-
 func runAuth(args []string) error {
 	if len(args) == 0 || args[0] != "login" {
 		return fmt.Errorf("usage: rcopy auth login --provider <github|gitlab|bitbucket>")
@@ -76,11 +58,7 @@ func runAuth(args []string) error {
 		if username == "" || token == "" {
 			return fmt.Errorf("Bitbucket username and token are required; run rcopy keychain set --provider bitbucket")
 		}
-		if err := checkBitbucketToken(username, token); err != nil {
-			return fmt.Errorf("Bitbucket authentication failed: %w", err)
-		}
-		fmt.Println("Bitbucket authentication successful")
-		return nil
+		return loginBitbucket(username, token)
 	}
 	token, err := getCredential(*provider, "token")
 	if err != nil {
