@@ -71,15 +71,10 @@ func TestGitHubLoginPermissions(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || !strings.HasSuffix(out, "Token ready: "+tc.ready+"\n") || strings.Contains(out, token) {
+			if err != nil || (tc.scopes != "" && !strings.Contains(out, "Granted scopes: "+tc.scopes)) || strings.Contains(out, token) {
 				t.Fatalf("%v %q", err, out)
 			}
-			normalized := strings.Join(strings.Fields(out), " ")
-			for _, want := range []string{"GitHub authentication successful", "List repositories " + tc.list, "Read repository " + tc.read, "Write to repository " + tc.write, "Create repository " + tc.create, tc.scopes} {
-				if !strings.Contains(normalized, want) {
-					t.Errorf("missing %q in %s", want, out)
-				}
-			}
+			checkReport(t, out, "GitHub", tc.list, tc.read, tc.write, tc.create, tc.ready)
 			if tc.name == "fine grained" && !strings.Contains(out, "Repository creation (write)") {
 				t.Error(out)
 			}
@@ -111,12 +106,12 @@ func testProviderLogin(t *testing.T, provider string, transport authTransport) (
 func checkReport(t *testing.T, out, provider, list, read, write, create, ready string) {
 	t.Helper()
 	normalized := strings.Join(strings.Fields(out), " ")
-	for _, want := range []string{provider + " authentication successful", "List repositories " + list, "Read repository " + read, "Write to repository " + write, "Create repository " + create} {
+	for _, want := range []string{"List repositories " + list, "Read repository " + read, "Write to repository " + write, "Create repository " + create} {
 		if !strings.Contains(normalized, want) {
 			t.Errorf("missing %q in %s", want, out)
 		}
 	}
-	if !strings.HasSuffix(out, "Token ready: "+ready+"\n") || strings.Contains(out, "test-token") {
+	if !strings.HasPrefix(out, provider+" authentication successful\n\n") || !strings.HasSuffix(out, "\n\nToken ready: "+ready+"\n") || strings.Contains(out, "test-token") {
 		t.Error(out)
 	}
 }

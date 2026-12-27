@@ -24,6 +24,7 @@ func loginBitbucket(workspace, token string) error {
 		return fmt.Errorf("Bitbucket authentication failed: %w", err)
 	}
 	fmt.Println("Bitbucket authentication successful")
+	fmt.Println()
 	scopes := headers.Get("X-OAuth-Scopes")
 	if scopes != "" {
 		fmt.Println("Granted scopes:", scopes)

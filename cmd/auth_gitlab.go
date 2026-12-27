@@ -20,6 +20,7 @@ func loginGitLab(token string) error {
 		return fmt.Errorf("GitLab authentication failed: %w", err)
 	}
 	fmt.Println("GitLab authentication successful")
+	fmt.Println()
 	var details struct{ Scopes []string }
 	if err := get("/personal_access_tokens/self", &details); err != nil {
 		details.Scopes = nil

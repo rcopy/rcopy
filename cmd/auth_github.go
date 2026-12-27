@@ -17,6 +17,7 @@ func loginGitHub(token string) error {
 		return fmt.Errorf("GitHub authentication failed: %w", err)
 	}
 	fmt.Println("GitHub authentication successful")
+	fmt.Println()
 	scopes := headers.Get("X-OAuth-Scopes")
 	grantReason := "private repository scope not confirmed"
 	if hasScope(scopes, "repo") {

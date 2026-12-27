@@ -56,5 +56,6 @@ func printPermissions(list, read, write, create permission) {
 	printCheck("Read repository", read)
 	printCheck("Write to repository", write)
 	printCheck("Create repository", create)
+	fmt.Println()
 	fmt.Println("Token ready:", ready)
 }
