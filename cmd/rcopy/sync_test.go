@@ -127,3 +127,44 @@ func TestSyncRejectsVerboseDryRun(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
+
+func TestSyncRejectsYesDryRun(t *testing.T) {
+	err := runSync([]string{"--provider", "gh", "--dry-run", "--yes"})
+	if err == nil || !strings.Contains(err.Error(), "--yes cannot be used with --dry-run") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestSyncConfirmation(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("config.yaml", []byte("repos: [{name: app, destinations: []}]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	stdin, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stdin.Close()
+	oldStdin, oldGet := os.Stdin, store.Get
+	defer func() { os.Stdin, store.Get = oldStdin, oldGet }()
+	os.Stdin = stdin
+	requestedCredentials := false
+	store.Get = func(string, string) (string, error) {
+		requestedCredentials = true
+		return "", os.ErrPermission
+	}
+
+	args := []string{"--provider", "gh", "--config", "config.yaml"}
+	const prompt = "Synchronize these repositories?"
+	output, err := captureOutput(t, func() error { return runSync(args) })
+	if err != nil || requestedCredentials || !strings.Contains(output, prompt) {
+		t.Fatalf("default sync: %q, %v, credentials requested: %t", output, err, requestedCredentials)
+	}
+	output, err = captureOutput(t, func() error { return runSync(append(args, "--yes")) })
+	if err == nil || !requestedCredentials || strings.Contains(output, prompt) {
+		t.Fatalf("sync --yes: %q, %v, credentials requested: %t", output, err, requestedCredentials)
+	}
+}

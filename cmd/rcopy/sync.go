@@ -28,7 +28,10 @@ func runSync(args []string) error {
 	if *dry && *verbose {
 		return errors.New("--verbose cannot be used with --dry-run")
 	}
-	if flags.NArg() != 0 || (*yes && *dry) {
+	if *dry && *yes {
+		return errors.New("--yes cannot be used with --dry-run")
+	}
+	if flags.NArg() != 0 {
 		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--dry-run | [--yes] [--verbose]]")
 	}
 	root, err := workspace.Open()
