@@ -12,6 +12,7 @@
   - [`auth`](#auth)
   - [`keychain`](#keychain)
 - [Installation](#installation)
+- [License](#license)
 
 ## Overview
 
@@ -134,3 +135,8 @@ for the fields each provider needs.
 ## Installation
 
 Run `make install` to install the CLI at `~/.local/bin/rcopy`.
+
+## License
+
+rcopy is licensed under the [Apache License, Version 2.0](LICENSE).
+See [NOTICE](NOTICE) for attribution to Yury Antonov and Dmitry Karpenko.
