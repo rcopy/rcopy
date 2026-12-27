@@ -30,8 +30,10 @@ the configuration never changes where sync stores repositories.
 In the [workspace example](workspace.md#configuration-and-repository-selection), `github/repos/dotfiles/` supplies both [remote mirrors](mirrors.md) named
 `mirror_github_dotfiles`. Neither destination needs a local copy of the mirror.
 
-Keep local repositories between runs. Removing a configuration entry or clearing
-its destinations leaves existing copies untouched. If a source disappears, report
+Keep local repositories between runs. Removing an entry leaves its copies untouched.
+With `destinations: []`, sync clones the repository on the first run and
+fast-forwards the checked-out default branch on later runs. If another branch
+is checked out or histories diverge, sync reports an error and continues. If a source disappears, report
 the failure and preserve the local copy and remote mirrors.
 
 ## Git remotes
@@ -62,11 +64,10 @@ leaves both the local Git remote and the hosted mirror in place.
 - Create every missing destination as a [private mirror](mirrors.md#mirror-visibility), even for a public source. Confirm private visibility before pushing.
 - Push to an existing destination repository without deleting or recreating it.
 - Do not delete remote repositories or local data as part of sync.
-- Show planned repository creation and pushes before execution.
-- Write planned actions and progress to stdout. Write conflicts and errors to
+- Preview planned repository creation and pushes before confirmation.
+- With `--verbose`, print actions and progress to stdout for one repository at a time. Write conflicts and errors to
   stderr. When an error causes a skip, identify the affected source, any
-  affected destinations, and the reason for the skip. Repositories with no
-  configured destinations are silently skipped.
+  affected destinations, and the reason for the skip.
 
 ## Later considerations
 

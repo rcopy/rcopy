@@ -71,6 +71,34 @@ func TestSyncDefaultBranch(t *testing.T) {
 	git(src, "commit", "--allow-empty", "-m", "first")
 	git(src, "branch", "other")
 	git(src, "tag", "v1")
+	if err := os.WriteFile(config, []byte("repos: [{name: offline, destinations: []}]"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	source.repos["offline"] = src
+	offline := filepath.Join(base, "github/repos/offline")
+	for _, action := range []string{"clone", "pull"} {
+		git(src, "commit", "--allow-empty", "-m", action)
+		plan, err := ReadPlan(root, "github", config)
+		if err != nil || len(plan) != 1 {
+			t.Fatalf("local plan: %v, %v", plan, err)
+		}
+		var progress strings.Builder
+		if err := plan[0].execute(root, accounts, &progress); err != nil {
+			t.Fatal(err)
+		}
+		if progress.String() != action+" github/repos/offline\nok github/repos/offline\n" {
+			t.Fatal(progress.String())
+		}
+		if git(offline, "rev-parse", "HEAD") != git(src, "rev-parse", "HEAD") || git(offline, "remote") != "origin" {
+			t.Fatal("expected current local copy with only origin")
+		}
+	}
+	git(offline, "checkout", "-b", "work")
+	var progress strings.Builder
+	localJob := job{source: "github", name: "offline", local: "github/repos/offline", action: "pull"}
+	if err := localJob.execute(root, accounts, &progress); err == nil || strings.Contains(progress.String(), "ok ") {
+		t.Fatalf("unexpected pull result: %v, %q", err, progress.String())
+	}
 	if err := j.execute(root, accounts, io.Discard); err != nil {
 		t.Fatal(err)
 	}

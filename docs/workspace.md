@@ -71,7 +71,7 @@ rcopy list --provider gh --output github/config.yaml
 Edit `github/config.yaml` to choose destinations for each repository. The required
 `--provider` flag selects the source. The optional `source` field must match
 the full provider name. Each repository starts with `destinations: []`. An empty list
-skips both cloning and synchronization.
+keeps the local copy up to date without pushing to any provider.
 
 ```yaml
 repos:

@@ -150,12 +150,14 @@ Run from the workspace root. `--provider` selects one source and is required eve
 for an [offline preview](docs/cli.md#preview-synchronization).
 
 ```text
-rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run]
+rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run] [--verbose]
 ```
 
 By default, sync reads `<provider>/config.yaml`. Use `--config` to read another
 file. Local repositories always go under `<provider>/repos/` in the workspace.
 Use `--dry-run` to preview or `--yes` to skip confirmation.
+Add `--verbose` to print each repository’s actions and final `ok` on success.
+Repositories with `destinations: []` are cloned or pulled locally without pushing.
 
 Each clone keeps `origin` for the source and [named Git remotes](docs/sync.md#git-remotes)
 for destinations such as `gitlab` and `bitbucket`. Only destinations listed in

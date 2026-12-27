@@ -52,6 +52,18 @@ func (c Client) Update(root *os.Root, local, remote string, clone bool) (string,
 	return branch, err
 }
 
+func (c Client) FastForward(dir, branch string) error {
+	current, err := c.run(dir, "symbolic-ref", "HEAD")
+	if err != nil {
+		return err
+	}
+	if current != "refs/heads/"+branch {
+		return fmt.Errorf("expected default branch %s to be checked out", branch)
+	}
+	_, err = c.run(dir, "merge", "--ff-only", "refs/remotes/origin/"+branch)
+	return err
+}
+
 func (c Client) Push(dir, dest, remote, branch string) error {
 	remotes, err := c.run(dir, "remote")
 	if err != nil {

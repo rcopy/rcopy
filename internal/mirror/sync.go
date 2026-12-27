@@ -93,6 +93,9 @@ func (j job) execute(root *os.Root, accounts map[string]*account, out io.Writer)
 	fmt.Fprintln(out, j.action, j.local)
 	branch, err := j.update(root, accounts[j.source])
 	if err != nil {
+		if len(j.destinations) == 0 {
+			return fmt.Errorf("%s %s: %w", j.action, j.local, err)
+		}
 		return fmt.Errorf("%s: skipping %s on %v: %w", j.local, j.mirror(), j.destinations, err)
 	}
 	var failures []error
@@ -101,6 +104,9 @@ func (j job) execute(root *os.Root, accounts map[string]*account, out io.Writer)
 		if err := accounts[dest].push(out, dir, dest, j.mirror(), branch); err != nil {
 			failures = append(failures, fmt.Errorf("%s -> %s/%s: %w", j.local, dest, j.mirror(), err))
 		}
+	}
+	if len(failures) == 0 {
+		fmt.Fprintln(out, "ok", j.local)
 	}
 	return errors.Join(failures...)
 }
@@ -113,7 +119,11 @@ func (j job) update(root *os.Root, a *account) (string, error) {
 	if remote == "" {
 		return "", errors.New("source repository not found")
 	}
-	return a.git.Update(root, j.local, remote, j.action == "clone")
+	branch, err := a.git.Update(root, j.local, remote, j.action == "clone")
+	if err == nil && j.action == "pull" {
+		err = a.git.FastForward(filepath.Join(root.Name(), j.local), branch)
+	}
+	return branch, err
 }
 
 func (a *account) push(out io.Writer, dir, dest, name, branch string) error {

@@ -68,10 +68,10 @@ rcopy sync --provider gh --config ../backup.yaml --dry-run
 The first command reads only `github/config.yaml`. The second reads only
 `../backup.yaml`. Both use `github/repos/` for local copies. A missing file
 or invalid configuration stops sync with exit status 1 before any changes.
-Repositories with empty destination lists are skipped.
+Repositories with empty destination lists sync locally only.
 
-The preview shows a clone for a missing local directory or a fetch for an
-existing directory, followed by each default branch push. The preview goes
+The preview shows a clone for a missing local directory or a pull for an
+existing local-only copy. For existing mirrors it shows a fetch and each push. The preview goes
 to stdout. Errors and conflicts go to stderr.
 
 The preview runs offline without credentials or writes. It assumes existing
@@ -82,6 +82,8 @@ It cannot verify remote names, permissions, or Git history.
 
 Run `rcopy sync --provider gh` to review the plan and confirm it with `y` or `yes`.
 Use the same `--config` as in the preview. Add `--yes` for unattended runs.
+Add `--verbose` to print actions and an `ok` line for each successful repository to stdout.
+Errors go to stderr in either mode.
 Git fetches update remote-tracking branches and leave local edits alone.
 Only the source default branch is pushed. A failed push leaves other destinations
 eligible for [synchronization](sync.md) and the command exits with an error.

@@ -44,9 +44,6 @@ func ReadPlan(root *os.Root, source, filename string) (Plan, error) {
 	targets := map[string]bool{}
 	seen := map[string]bool{}
 	for _, repo := range config.Repos {
-		if len(repo.Destinations) == 0 {
-			continue
-		}
 		if repo.Source != "" && repo.Source != source {
 			return nil, fmt.Errorf("%s: conflicting source %q for %q", filename, repo.Source, repo.Name)
 		}
@@ -65,6 +62,9 @@ func ReadPlan(root *os.Root, source, filename string) (Plan, error) {
 				return nil, fmt.Errorf("%s is not a directory", local)
 			}
 			action = "fetch"
+			if len(repo.Destinations) == 0 {
+				action = "pull"
+			}
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}

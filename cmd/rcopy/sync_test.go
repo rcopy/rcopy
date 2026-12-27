@@ -28,7 +28,7 @@ func TestSyncDryRun(t *testing.T) {
   destinations: [gitlab, bitbucket]
 - name: existing
   destinations: [gitlab]
-- name: skipped
+- name: local
   destinations: []
 `
 	if err := os.WriteFile("github/config.yaml", []byte(config), 0600); err != nil {
@@ -40,7 +40,7 @@ func TestSyncDryRun(t *testing.T) {
 	if err := os.WriteFile("gitlab/config.yaml", []byte("invalid"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	plan, err := captureOutput(t, func() error { return runSync([]string{"--provider", "gh", "--dry-run"}) })
+	plan, err := captureOutput(t, func() error { return runSync([]string{"--provider", "gh", "--verbose", "--dry-run"}) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +49,7 @@ func TestSyncDryRun(t *testing.T) {
   push default branch to bitbucket/mirror_github_My_App-v2 (create private if missing)
 fetch github/repos/existing
   push default branch to gitlab/mirror_github_existing (create private if missing)
+clone github/repos/local
 `
 	if plan != want {
 		t.Fatalf("got %q, want %q", plan, want)

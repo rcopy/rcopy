@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -16,6 +17,7 @@ func runSync(args []string) error {
 	flags := flag.NewFlagSet("sync", flag.ContinueOnError)
 	provider := providerFlag(flags)
 	config := flags.String("config", "", "source configuration file (default <provider>/config.yaml)")
+	verbose := flags.Bool("verbose", false, "show actions and progress for each repository")
 	yes := flags.Bool("yes", false, "skip confirmation")
 	dry := flags.Bool("dry-run", false, "preview offline")
 	if err := flags.Parse(args); err != nil {
@@ -25,7 +27,7 @@ func runSync(args []string) error {
 		return errors.New("sync requires --provider <github|gitlab|bitbucket>")
 	}
 	if flags.NArg() != 0 || (*yes && *dry) {
-		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run]")
+		return errors.New("usage: rcopy sync --provider <github|gitlab|bitbucket> [--config <file>] [--yes | --dry-run] [--verbose]")
 	}
 	root, err := workspace.Open()
 	if err != nil {
@@ -36,7 +38,9 @@ func runSync(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Print(jobs.Preview())
+	if !*yes || len(jobs) == 0 {
+		fmt.Print(jobs.Preview())
+	}
 	if *dry || len(jobs) == 0 {
 		return nil
 	}
@@ -52,5 +56,9 @@ func runSync(args []string) error {
 			return nil
 		}
 	}
-	return jobs.Execute(root, store, os.Stdout)
+	progress := io.Discard
+	if *verbose {
+		progress = os.Stdout
+	}
+	return jobs.Execute(root, store, progress)
 }
