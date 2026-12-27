@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,34 @@ import (
 func runWorkspace(args []string) error {
 	if len(args) != 1 || args[0] != "init" {
 		return fmt.Errorf("usage: rcopy workspace init")
+	}
+
+	root, err := os.OpenRoot(".")
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	const marker = ".rcopy-workspace"
+	info, err := root.Lstat(marker)
+	firstRun := errors.Is(err, os.ErrNotExist)
+	switch {
+	case firstRun:
+		dir, err := root.Open(".")
+		if err != nil {
+			return err
+		}
+		_, err = dir.Readdirnames(1)
+		dir.Close()
+		if err == nil {
+			return fmt.Errorf("cannot initialize workspace: current directory is not empty and has no %s marker", marker)
+		}
+		if err != io.EOF {
+			return err
+		}
+	case err != nil:
+		return err
+	case !info.Mode().IsRegular():
+		return fmt.Errorf("%s must be a regular file", marker)
 	}
 
 	var providers []string
@@ -29,15 +58,7 @@ nextProvider:
 	}
 	slices.Sort(providers)
 
-	root, err := os.OpenRoot(".")
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	const marker = ".rcopy-workspace"
-	info, err := root.Lstat(marker)
-	switch {
-	case errors.Is(err, os.ErrNotExist):
+	if firstRun {
 		file, err := root.OpenFile(marker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
@@ -45,10 +66,6 @@ nextProvider:
 		if err := file.Close(); err != nil {
 			return err
 		}
-	case err != nil:
-		return err
-	case !info.Mode().IsRegular():
-		return fmt.Errorf("%s must be a regular file", marker)
 	}
 	for _, provider := range providers {
 		if err := root.MkdirAll(filepath.Join(provider, "repos"), 0700); err != nil {

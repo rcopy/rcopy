@@ -160,7 +160,9 @@ read workspace configurations.
 ### Initialize the current directory
 
 Save provider credentials in the OS keychain, then run `rcopy workspace init` in
-the directory that should become the workspace root.
+the empty directory that should become the workspace root. Without a regular
+`.rcopy-workspace` marker, any existing entry (including hidden files) causes
+initialization to stop with exit status 1 before keychain access or filesystem changes.
 
 ```sh
 rcopy keychain set --provider github
@@ -188,8 +190,8 @@ With only GitHub and GitLab credentials, the initial layout is:
     └── repos/
 ```
 
-Initialization is idempotent. Running it again at the root creates only missing
-directories and the marker if needed. It preserves existing configuration files,
+Initialization is idempotent. A rerun requires the existing `.rcopy-workspace`
+marker and creates only missing directories. It preserves existing configuration files,
 local repositories, and unrelated files. Removing credentials never removes a
 provider directory. To add Bitbucket later, run these commands from the same root.
 

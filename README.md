@@ -45,7 +45,9 @@ cd ~/repositories
 rcopy workspace init
 ```
 
-Creates an empty `.rcopy-workspace` marker in the current directory. For each provider
+Start in an empty directory. The first run creates a `.rcopy-workspace` marker.
+If the directory contains anything (including hidden files) and has no marker,
+initialization exits with status 1 without changing the directory. For each provider
 with all required fields in the OS keychain, it creates `<provider>/repos/`. Run it
 again after adding credentials to create missing directories. Existing files and
 repositories are preserved. No repositories are cloned or configuration files generated.

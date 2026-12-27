@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/zalando/go-keyring"
@@ -86,6 +87,9 @@ func TestWorkspaceInitErrors(t *testing.T) {
 		t.Fatalf("expected keychain error, got %v", err)
 	}
 	keychainGet = func(string, string) (string, error) { return "value", nil }
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	outside := t.TempDir()
 	if err := os.Symlink(outside, "github"); err != nil {
 		t.Fatal(err)
@@ -111,5 +115,33 @@ func TestWorkspaceInitPreservesConflictingMarkerDirectory(t *testing.T) {
 	}
 	if info, err := os.Stat(".rcopy-workspace"); err != nil || !info.IsDir() {
 		t.Fatalf("marker directory changed: %v", err)
+	}
+}
+
+func TestWorkspaceInitRejectsNonemptyDirectory(t *testing.T) {
+	original := keychainGet
+	t.Cleanup(func() { keychainGet = original })
+	keychainGet = func(string, string) (string, error) {
+		t.Error("accessed keychain before checking directory")
+		return "", nil
+	}
+	for _, name := range []string{"notes", ".hidden", "github"} {
+		t.Run(name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			if name == "github" {
+				if err := os.Mkdir(name, 0700); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(name, []byte("existing"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := runWorkspace([]string{"init"}); err == nil || !strings.Contains(err.Error(), "not empty") {
+				t.Fatalf("expected nonempty directory error, got %v", err)
+			}
+			entries, err := os.ReadDir(".")
+			if err != nil || len(entries) != 1 || entries[0].Name() != name {
+				t.Fatalf("directory changed: %v %v", entries, err)
+			}
+		})
 	}
 }
