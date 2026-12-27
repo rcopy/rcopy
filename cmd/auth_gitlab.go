@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 func loginGitLab(token string) error {
@@ -21,12 +22,17 @@ func loginGitLab(token string) error {
 	}
 	fmt.Println("GitLab authentication successful")
 	fmt.Println()
-	var details struct{ Scopes []string }
+	var details struct {
+		Scopes    []string
+		ExpiresAt string `json:"expires_at"`
+	}
 	if err := get("/personal_access_tokens/self", &details); err != nil {
 		details.Scopes = nil
+		details.ExpiresAt = ""
 	} else if len(details.Scopes) > 0 {
 		fmt.Println("Granted scopes:", strings.Join(details.Scopes, ", "))
 	}
+	fmt.Println("Token expires:", tokenExpiration(details.ExpiresAt, time.DateOnly, time.Now()))
 	api := slices.Contains(details.Scopes, "api")
 	create := ""
 	if !api {

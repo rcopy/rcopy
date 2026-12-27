@@ -223,6 +223,10 @@ func TestGitLabLoginPermissions(t *testing.T) {
 				case "/api/v4/personal_access_tokens/self":
 					body = `{"scopes":["api"]}`
 					switch tc.name {
+					case "ready":
+						body = `{"scopes":["api"],"expires_at":"2030-05-01"}`
+					case "protected":
+						body = `{"scopes":["api"],"expires_at":null}`
 					case "repository write":
 						body = `{"scopes":["read_api","write_repository"]}`
 					case "read only":
@@ -266,6 +270,13 @@ func TestGitLabLoginPermissions(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			want := "Token expires: unavailable"
+			if tc.name == "ready" {
+				want = "Granted scopes: api\nToken expires: 2030-05-01 ("
+			}
+			if !strings.Contains(out, want) {
+				t.Error(out)
 			}
 			checkReport(t, out, "GitLab", tc.list, tc.read, tc.write, tc.create, tc.ready)
 			if tc.name == "ready" && (!strings.Contains(out, "Granted scopes: api") || !strings.Contains(out, "Repository: me/demo (dev/main)")) {
