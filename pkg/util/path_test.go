@@ -45,3 +45,21 @@ func TestMissingRootMakesLocalFilesOptional(t *testing.T) {
 		t.Errorf("expected missing secrets, got %v", err)
 	}
 }
+
+func TestCheckoutRootRequiresRcopyModule(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, dir := range []string{"cmd", "pkg", "junk"} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, module := range []string{"example.org/other", "github.com/rcopy/rcopy"} {
+		if err := os.WriteFile("go.mod", []byte("module "+module+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := isRoot(".")
+		if err != nil || got != (module == "github.com/rcopy/rcopy") {
+			t.Fatalf("module %s: root=%t, err=%v", module, got, err)
+		}
+	}
+}
