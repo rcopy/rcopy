@@ -63,8 +63,11 @@ See the [workspace workflow](docs/workspace.md) for the directory layout.
 rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
 ```
 
-Use `--provider` to list repositories from one provider. Omit it to query all
-configured providers.
+Use `--provider` to query one provider or omit it to query every provider with
+complete OS keychain credentials. If the selected credentials are incomplete or
+no providers are available, the command reports how to set credentials. Listing
+works from any directory without a workspace or local configuration. Clone URLs
+use HTTPS.
 
 The default output is a table. `--format json` prints an array of objects with
 `provider`, `name`, and `clone_url` fields.
