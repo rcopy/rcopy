@@ -136,7 +136,7 @@ Do not infer grants from the requirements table.
 ## Repository commands
 
 ```text
-rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>]
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
 rcopy plan
 rcopy sync [--yes]
 ```
@@ -145,6 +145,11 @@ rcopy sync [--yes]
   from only that provider; without it, it shows repositories from all configured providers.
   Output defaults to aligned text columns; `--format json` emits an array of shared objects with
   `provider`, `name`, and `clone_url` fields.
+- `--output <file>` also writes a new YAML sync configuration with one entry per listed
+  repository. Each entry uses the original `name`, the full provider name as `source`,
+  and `destinations: []`. Fill in the destinations manually. Without `--provider`, the
+  file includes all configured providers. An empty listing produces `repos: []`.
+  Existing files are preserved and cause an error. `--format` controls stdout only.
 - `plan` shows each configured repository's source, destinations, and planned changes. It uses the
   source and destination providers in the repository configuration, so it has no `--provider` flag.
 - `sync` performs the configured plan and reports progress and errors. Interactive use shows the
@@ -155,7 +160,9 @@ rcopy sync [--yes]
 
 Configure each repository explicitly with one source provider and a list of destination providers. Do not infer that every configured provider is a destination.
 
-Example:
+Run `rcopy list --provider gh --output repos.yaml` to generate a starting point for the
+upcoming sync command. Keep this file separate from the current provider-based `.config`.
+For example, after adding two destinations for `dotfiles`, the configuration looks like this.
 
 ```yaml
 repos:

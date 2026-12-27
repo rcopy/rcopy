@@ -15,6 +15,7 @@ import (
 	"github.com/rcopy/rcopy/pkg/clients"
 	"github.com/rcopy/rcopy/pkg/strategies"
 	"github.com/rcopy/rcopy/pkg/util"
+	"gopkg.in/yaml.v2"
 )
 
 func main() {
@@ -61,6 +62,7 @@ func main() {
 func runList(args []string) error {
 	flags := flag.NewFlagSet("list", flag.ContinueOnError)
 	provider := providerFlag(flags)
+	outputPath := flags.String("output", "", "write a YAML sync configuration to a new file")
 	format := flags.String("format", "text", "text or json")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -81,7 +83,7 @@ func runList(args []string) error {
 	if err != nil {
 		return err
 	}
-	return listRepositories(*provider, *format, config, secrets, resolveProvider, os.Stdout)
+	return listRepositories(*provider, *format, *outputPath, config, secrets, resolveProvider, os.Stdout)
 }
 
 func listConfig(provider string, config *util.Config, loadErr error) (*util.Config, error) {
@@ -102,7 +104,7 @@ type listedRepo struct {
 	CloneURL string `json:"clone_url"`
 }
 
-func listRepositories(provider, format string, config *util.Config, secrets *util.Secrets,
+func listRepositories(provider, format, outputPath string, config *util.Config, secrets *util.Secrets,
 	createProvider func(string, string, *util.Secrets) clients.RepositoryProvider, output io.Writer) error {
 	providerNames := make([]string, 0, len(config.RepositoryProviders))
 	for name := range config.RepositoryProviders {
@@ -134,7 +136,37 @@ func listRepositories(provider, format string, config *util.Config, secrets *uti
 		}
 		return listed[i].Provider < listed[j].Provider
 	})
+	if outputPath != "" {
+		if err := exportList(outputPath, listed); err != nil {
+			return fmt.Errorf("cannot export sync configuration to %q: %w", outputPath, err)
+		}
+	}
 	return writeList(output, format, listed)
+}
+
+func exportList(filename string, listed []listedRepo) error {
+	type syncRepo struct {
+		Name         string
+		Source       string
+		Destinations []string
+	}
+	var config struct{ Repos []syncRepo }
+	for _, repo := range listed {
+		config.Repos = append(config.Repos, syncRepo{Name: repo.Name, Source: repo.Provider})
+	}
+	data, err := yaml.Marshal(config)
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 func writeList(output io.Writer, format string, repos []listedRepo) error {
@@ -423,8 +455,8 @@ Usage:
   rcopy <command> [options]
 
 Commands:
-  list [--provider <github|gitlab|bitbucket>] [--format <text|json>]
-                                            List available repositories from configured providers
+  list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
+                                            List repositories and optionally export a YAML sync configuration
   plan                                      Show planned repository changes
   sync [--yes]                              Synchronize configured repositories
   auth login --provider <github|gitlab|bitbucket>

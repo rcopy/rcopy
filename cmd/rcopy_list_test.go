@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	err := listRepositories("github", "text", config, secrets, createProvider, &output)
+	err := listRepositories("github", "text", "", config, secrets, createProvider, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func TestListRepositoriesListsAllConfiguredProviders(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	err := listRepositories("", "text", config, &util.Secrets{}, createProvider, &output)
+	err := listRepositories("", "text", "", config, &util.Secrets{}, createProvider, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestListRepositoriesListsAllConfiguredProviders(t *testing.T) {
 func TestListRepositoriesRejectsUnconfiguredProvider(t *testing.T) {
 	config := &util.Config{RepositoryProviders: map[string]util.ConfigRepo{"gitlab": {}}}
 	var output bytes.Buffer
-	err := listRepositories("github", "text", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
+	err := listRepositories("github", "text", "", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
 		t.Fatal("created a provider that is not configured")
 		return nil
 	}, &output)
@@ -81,12 +82,16 @@ func TestListRepositoriesRejectsUnconfiguredProvider(t *testing.T) {
 
 func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	config := &util.Config{RepositoryProviders: map[string]util.ConfigRepo{"github": {}}}
+	file := filepath.Join(t.TempDir(), "repos.yaml")
 	var output bytes.Buffer
-	err := listRepositories("github", "text", config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
+	err := listRepositories("github", "text", file, config, &util.Secrets{}, func(string, string, *util.Secrets) clients.RepositoryProvider {
 		return listTestProvider{err: errors.New("request failed")}
 	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
 		t.Fatalf("listRepositories error = %v", err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected no export after provider failure, got %v", err)
 	}
 }
 
@@ -99,7 +104,7 @@ func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 		return listTestProvider{repos: []clients.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
 	}
 	var output bytes.Buffer
-	if err := listRepositories("", "json", config, &util.Secrets{}, createProvider, &output); err != nil {
+	if err := listRepositories("", "json", "", config, &util.Secrets{}, createProvider, &output); err != nil {
 		t.Fatal(err)
 	}
 	var got []listedRepo
@@ -159,3 +164,46 @@ func (p listTestProvider) ExistsRepo(string) (bool, *clients.Repo, error) {
 }
 func (p listTestProvider) Name() string            { return "test" }
 func (p listTestProvider) RemoteURL(string) string { return "" }
+
+func TestListExportsSyncConfig(t *testing.T) {
+	config := &util.Config{RepositoryProviders: map[string]util.ConfigRepo{"github": {}, "gitlab": {}}}
+	for _, tc := range []struct{ provider, want string }{
+		{"github", "repos:\n- name: demo\n  source: github\n  destinations: []\n"},
+		{"", "repos:\n- name: demo\n  source: github\n  destinations: []\n- name: demo\n  source: gitlab\n  destinations: []\n"},
+		{"gitlab", "repos: []\n"},
+	} {
+		t.Run("provider="+tc.provider, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "repos.yaml")
+			create := func(name, _ string, _ *util.Secrets) clients.RepositoryProvider {
+				if tc.provider == "gitlab" {
+					return listTestProvider{}
+				}
+				return listTestProvider{repos: []clients.Repo{{Name: "demo", CloneURL: "private-url"}}}
+			}
+			var out bytes.Buffer
+			if err := listRepositories(tc.provider, "json", file, config, &util.Secrets{}, create, &out); err != nil {
+				t.Fatal(err)
+			}
+			if !json.Valid(out.Bytes()) {
+				t.Fatal(out.String())
+			}
+			data, err := os.ReadFile(file)
+			if err != nil || string(data) != tc.want {
+				t.Fatalf("export %q, error %v", data, err)
+			}
+		})
+	}
+}
+
+func TestListExportPreservesExistingFile(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "repos.yaml")
+	if err := os.WriteFile(file, []byte("edited"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := exportList(file, nil); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("expected file exists error, got %v", err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "edited" {
+		t.Fatalf("file %q, error %v", data, err)
+	}
+}

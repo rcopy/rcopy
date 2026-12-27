@@ -35,12 +35,17 @@ Run `rcopy --help` to print the command summary.
 ### `list`
 
 ```text
-rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>]
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
 ```
 
 Lists repository names and clone URLs from configured providers. `--provider` limits the output
 to one provider. Listing one provider can work without `.config`; listing all providers requires
 it. Output is a table by default. JSON output contains `provider`, `name`, and `clone_url` fields.
+
+Use `rcopy list --provider gh --output repos.yaml` to also export a new YAML file for the
+upcoming sync command. Each listed repository starts with `destinations: []` for you to edit.
+Omit `--provider` to include all configured providers. The command refuses to overwrite an
+existing file. Keep the export separate from the current `.config`.
 
 ### `plan`
 
