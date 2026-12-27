@@ -15,8 +15,8 @@
 ## Overview
 
 Use `rcopy` to check credentials, list repositories, and copy repositories between
-GitHub, GitLab, and Bitbucket Cloud. The current [sync command](#sync) uses a
-provider-based `.config` and pushes `master` to same-name repositories.
+GitHub, GitLab, and Bitbucket Cloud. The current [sync command](#sync) uses
+provider-based configuration and pushes `master` to same-name repositories.
 
 ## Setup
 
@@ -31,11 +31,10 @@ rcopy list --provider gh
 GitHub and GitLab store a token in the OS keychain. Bitbucket also stores a username
 used as the workspace slug. See [Keychain](docs/keychain.md) for credential requirements.
 
-For multi-provider listing or synchronization, copy [.config_template](.config_template)
-to `.config` in the checkout root and replace the placeholders. Run these commands
-from the checkout or a subdirectory. `list` and `sync` read an optional `.secret`
-from the same root. Nonempty keychain values override the corresponding file fields.
-`auth login` uses only the keychain.
+Multi-provider listing and synchronization require configured providers. Run these
+commands from the checkout or a subdirectory. `list` and `sync` can read an optional
+`.secret` file from the checkout root. Nonempty keychain values override the corresponding
+file fields. `auth login` uses only the keychain.
 
 ## Commands
 
@@ -51,9 +50,10 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--outp
 ```
 
 Lists all repositories returned by each selected provider, including repositories
-outside the configured sync list. Without `--provider`, all providers in `.config`
-are queried. With `--provider`, the provider must appear in `.config` if that file
-exists. Without a config file, a single-provider listing defaults to HTTP clone URLs.
+outside the configured sync list. Without `--provider`, the command queries all
+configured providers. With `--provider`, it queries one provider, which must be
+included in any existing configuration. Without a configuration file, a single-provider
+listing defaults to HTTP clone URLs.
 
 The default output is a table. `--format json` prints an array of objects with
 `provider`, `name`, and `clone_url` fields.
@@ -73,7 +73,7 @@ repos:
 ```
 
 Fill in the destinations manually for the [planned sync workflow](docs/doc.md#configuration-and-repository-selection).
-The current `sync` command cannot read this export. Keep it separate from `.config`.
+The current `sync` command cannot read this export.
 
 ### `plan`
 
@@ -95,7 +95,7 @@ The `cleanup` strategy also deletes existing destination repositories before rec
 them. Review the configuration before running. The CLI currently ignores arguments
 after `sync`, including `--yes` and `--help`.
 
-For every repository listed under `providers.<provider>.repos` in `.config`, the
+For every repository listed under `providers.<provider>.repos`, the
 command clones from that provider and targets every other configured provider.
 It uses the original repository name on each destination. It does not add a
 `mirror_` prefix or read per-repository destinations.

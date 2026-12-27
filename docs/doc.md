@@ -161,7 +161,8 @@ rcopy sync [--yes]
 Configure each repository explicitly with one source provider and a list of destination providers. Do not infer that every configured provider is a destination.
 
 Run `rcopy list --provider gh --output repos.yaml` to generate a starting point for the
-upcoming sync command. Keep this file separate from the current provider-based `.config`.
+upcoming sync command. Choose the output filename with `--output`. The current
+`sync` command cannot read this format.
 For example, after adding two destinations for `dotfiles`, the configuration looks like this.
 
 ```yaml
