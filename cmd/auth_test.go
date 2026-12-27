@@ -80,7 +80,7 @@ func TestGitHubLoginPermissions(t *testing.T) {
 			}
 			want := "Token expires: unavailable"
 			if tc.name == "classic" {
-				want = "Granted scopes: read:user, repo\nToken expires: 2030-05-01 ("
+				want = "Granted scopes: read:user, repo\n\nToken expires: 2030-05-01 ("
 			}
 			if !strings.Contains(out, want) {
 				t.Error(out)
@@ -116,6 +116,11 @@ func testProviderLogin(t *testing.T, provider string, transport authTransport) (
 
 func checkReport(t *testing.T, out, provider, list, read, write, create, ready string) {
 	t.Helper()
+	_, expiration, found := strings.Cut(out, "\n\nToken expires: ")
+	_, after, _ := strings.Cut(expiration, "\n")
+	if !found || !strings.HasPrefix(after, "\n") || strings.Contains(out, "\n\n\n") {
+		t.Errorf("unexpected expiration spacing: %q", out)
+	}
 	normalized := strings.Join(strings.Fields(out), " ")
 	for _, want := range []string{"List repositories " + list, "Read repository " + read, "Write to repository " + write, "Create repository " + create} {
 		if !strings.Contains(normalized, want) {
@@ -276,7 +281,7 @@ func TestGitLabLoginPermissions(t *testing.T) {
 			}
 			want := "Token expires: unavailable"
 			if tc.name == "ready" {
-				want = "Granted scopes: api\nToken expires: 2030-05-01 ("
+				want = "Granted scopes: api\n\nToken expires: 2030-05-01 ("
 			}
 			if !strings.Contains(out, want) {
 				t.Error(out)

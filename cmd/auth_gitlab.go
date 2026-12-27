@@ -31,8 +31,10 @@ func loginGitLab(token string) error {
 		details.ExpiresAt = ""
 	} else if len(details.Scopes) > 0 {
 		fmt.Println("Granted scopes:", strings.Join(details.Scopes, ", "))
+		fmt.Println()
 	}
 	fmt.Println("Token expires:", tokenExpiration(details.ExpiresAt, time.DateOnly, time.Now()))
+	fmt.Println()
 	api := slices.Contains(details.Scopes, "api")
 	create := ""
 	if !api {
