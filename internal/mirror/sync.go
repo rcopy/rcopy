@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -61,31 +61,18 @@ func loadAccount(store keychain.Store, name string) (*account, error) {
 		git:      git.New(host, username, c.Token),
 		repos:    map[string]string{},
 	}
-	repos, err := a.provider.GetRepos()
+	repos, err := provider.Repositories(a.provider, owner, host)
 	if err != nil {
 		return nil, err
 	}
 	for _, repo := range repos {
-		remote, err := a.remote(repo)
-		if err != nil {
-			continue
-		}
-		key := strings.ToLower(repo.Name)
+		key := strings.ToLower(path.Join(repo.Owner, repo.Name))
 		if _, ok := a.repos[key]; ok {
 			return nil, fmt.Errorf("ambiguous repository %q", repo.Name)
 		}
-		a.repos[key] = remote
+		a.repos[key] = repo.CloneURL
 	}
 	return a, nil
-}
-
-func (a *account) remote(repo provider.Repo) (string, error) {
-	u, err := url.Parse(repo.CloneURL)
-	if err != nil || u.Scheme != "https" || u.Host != a.host || !strings.EqualFold(filepath.Dir(u.Path), "/"+a.owner) {
-		return "", fmt.Errorf("unexpected clone URL for %s", repo.Name)
-	}
-	u.User = nil
-	return u.String(), nil
 }
 
 func (j job) execute(root *os.Root, accounts map[string]*account, out io.Writer, verbose bool) error {
@@ -150,13 +137,12 @@ func (a *account) mirrorURL(out io.Writer, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !strings.EqualFold(repo.Name, name) {
-		return "", fmt.Errorf("provider returned unexpected mirror %q", repo.Name)
-	}
-	remote, err := a.remote(*repo)
-	if err != nil {
+	if err := repo.Resolve(a.owner, a.host); err != nil {
 		return "", err
 	}
-	a.repos[key] = remote
-	return remote, nil
+	if repo.Owner != "" || !strings.EqualFold(repo.Name, name) {
+		return "", fmt.Errorf("provider returned unexpected mirror %q", repo.CloneURL)
+	}
+	a.repos[key] = repo.CloneURL
+	return repo.CloneURL, nil
 }

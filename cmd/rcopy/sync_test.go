@@ -26,6 +26,9 @@ func TestSyncDryRun(t *testing.T) {
 - name: My_App-v2
   source: github
   destinations: [gitlab, bitbucket]
+- name: My_App-v2
+  owner: acme
+  destinations: [gitlab]
 - name: existing
   destinations: [gitlab]
 - name: local
@@ -47,6 +50,8 @@ func TestSyncDryRun(t *testing.T) {
 	want := `clone github/repos/My_App-v2
   push default branch to gitlab/mirror_github_My_App-v2 (create private if missing)
   push default branch to bitbucket/mirror_github_My_App-v2 (create private if missing)
+clone github/repos/acme/My_App-v2
+  push default branch to gitlab/mirror_github_acme_My_App-v2 (create private if missing)
 fetch github/repos/existing
   push default branch to gitlab/mirror_github_existing (create private if missing)
 clone github/repos/local
@@ -67,8 +72,17 @@ func TestSyncDryRunRejectsConflicts(t *testing.T) {
 	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range []string{"name: ../outside, destinations: [gitlab]", "name: app, destinations: [unknown]", "name: app, source: gitlab, destinations: [bitbucket]", "name: app, destinations: [gitlab, gitlab]"} {
-		if err := os.WriteFile("github/config.yaml", []byte("repos: [{"+entry+"}]"), 0600); err != nil {
+	for _, entry := range []string{
+		"{name: acme}, {owner: acme, name: app}",
+		"{name: app, owner: acme/../team}",
+		"{name: app, owner: ../outside}",
+		"{name: app, owner: acme, destinations: [gitlab]}, {name: acme_app, destinations: [gitlab]}",
+		"{name: ../outside, destinations: [gitlab]}",
+		"{name: app, destinations: [unknown]}",
+		"{name: app, source: gitlab, destinations: [bitbucket]}",
+		"{name: app, destinations: [gitlab, gitlab]}",
+	} {
+		if err := os.WriteFile("github/config.yaml", []byte("repos: ["+entry+"]"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if err := runSync([]string{"--provider", "gh", "--dry-run"}); err == nil {

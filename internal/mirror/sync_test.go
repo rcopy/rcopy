@@ -71,11 +71,11 @@ func TestSyncDefaultBranch(t *testing.T) {
 	git(src, "commit", "--allow-empty", "-m", "first")
 	git(src, "branch", "other")
 	git(src, "tag", "v1")
-	if err := os.WriteFile(config, []byte("repos: [{name: offline, destinations: []}]"), 0600); err != nil {
+	if err := os.WriteFile(config, []byte("repos: [{name: offline, owner: acme/platform, destinations: []}]"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	source.repos["offline"] = src
-	offline := filepath.Join(base, "github/repos/offline")
+	source.repos["acme/platform/offline"] = src
+	offline := filepath.Join(base, "github/repos/acme/platform/offline")
 	for _, tc := range []struct {
 		action  string
 		verbose bool
@@ -87,16 +87,16 @@ func TestSyncDefaultBranch(t *testing.T) {
 		action := tc.action
 		git(src, "commit", "--allow-empty", "-m", action)
 		plan, err := ReadPlan(root, "github", config)
-		if err != nil || len(plan) != 1 {
+		if err != nil || len(plan) != 1 || plan[0].mirror() != "mirror_github_acme_platform_offline" {
 			t.Fatalf("local plan: %v, %v", plan, err)
 		}
 		var progress strings.Builder
 		if err := plan[0].execute(root, accounts, &progress, tc.verbose); err != nil {
 			t.Fatal(err)
 		}
-		want := action + " github/repos/offline\n"
+		want := action + " github/repos/acme/platform/offline\n"
 		if tc.verbose {
-			want += "ok github/repos/offline\n"
+			want += "ok github/repos/acme/platform/offline\n"
 		}
 		if progress.String() != want {
 			t.Fatal(progress.String())
@@ -107,7 +107,7 @@ func TestSyncDefaultBranch(t *testing.T) {
 	}
 	git(offline, "checkout", "-b", "work")
 	var progress strings.Builder
-	localJob := job{source: "github", name: "offline", local: "github/repos/offline", action: "pull"}
+	localJob := job{source: "github", name: "acme/platform/offline", local: "github/repos/acme/platform/offline", action: "pull"}
 	if err := localJob.execute(root, accounts, &progress, true); err == nil || strings.Contains(progress.String(), "ok ") {
 		t.Fatalf("unexpected pull result: %v, %q", err, progress.String())
 	}
@@ -184,5 +184,12 @@ func TestCreatedMirrorURL(t *testing.T) {
 	got, err := target.mirrorURL(io.Discard, name)
 	if err != nil || got != remote || target.repos[name] != remote {
 		t.Fatalf("created mirror: %q, %v", got, err)
+	}
+}
+
+func TestCreatedMirrorRejectsDifferentOwner(t *testing.T) {
+	target := &account{provider: mirrorProvider{remote: "https://gitlab.com/team/mirror_github_app.git"}, owner: "user", host: "gitlab.com", repos: map[string]string{}}
+	if _, err := target.mirrorURL(io.Discard, "mirror_github_app"); err == nil {
+		t.Fatal("accepted mirror outside destination account")
 	}
 }

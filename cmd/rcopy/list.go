@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -41,18 +42,19 @@ func runList(args []string) error {
 		}
 		return fmt.Errorf("no providers have complete credentials; run rcopy keychain set --provider <github|gitlab|bitbucket>")
 	}
-	return listRepositories(providers, *format, *outputPath, *target, provider.New, os.Stdout)
+	return listRepositories(providers, *format, *outputPath, *target, provider.List, os.Stdout)
 }
 
 type listedRepo struct {
 	Destinations []string `json:"destinations,omitempty"`
 	Provider     string   `json:"provider"`
+	Owner        string   `json:"owner,omitempty"`
 	Name         string   `json:"name"`
 	CloneURL     string   `json:"clone_url"`
 }
 
 func listRepositories(providers []keychain.Credentials, format, outputPath, target string,
-	createProvider func(keychain.Credentials) provider.RepositoryProvider, output io.Writer) error {
+	list func(keychain.Credentials) ([]provider.Repo, error), output io.Writer) error {
 	var destinations []string
 	if target != "" {
 		destinations = []string{target}
@@ -60,16 +62,19 @@ func listRepositories(providers []keychain.Credentials, format, outputPath, targ
 	listed := []listedRepo{}
 	for _, credentials := range providers {
 		name := credentials.Provider
-		repos, err := createProvider(credentials).GetRepos()
+		repos, err := list(credentials)
 		if err != nil {
 			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
 		}
 		for _, repo := range repos {
-			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, CloneURL: repo.CloneURL, Destinations: destinations})
+			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, Owner: repo.Owner, CloneURL: repo.CloneURL, Destinations: destinations})
 		}
 	}
 	sort.Slice(listed, func(i, j int) bool {
 		if listed[i].Provider == listed[j].Provider {
+			if listed[i].Name == listed[j].Name {
+				return listed[i].Owner < listed[j].Owner
+			}
 			return listed[i].Name < listed[j].Name
 		}
 		return listed[i].Provider < listed[j].Provider
@@ -85,7 +90,7 @@ func listRepositories(providers []keychain.Credentials, format, outputPath, targ
 func exportList(filename string, listed []listedRepo) error {
 	var config workspace.Config
 	for _, repo := range listed {
-		config.Repos = append(config.Repos, workspace.Repository{Name: repo.Name, Source: repo.Provider, Destinations: repo.Destinations})
+		config.Repos = append(config.Repos, workspace.Repository{Name: repo.Name, Owner: repo.Owner, Source: repo.Provider, Destinations: repo.Destinations})
 	}
 	return config.Write(filename)
 }
@@ -107,7 +112,7 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 		return err
 	}
 	for _, repo := range repos {
-		row := repo.Provider + "\t" + repo.Name + "\t" + repo.CloneURL
+		row := repo.Provider + "\t" + path.Join(repo.Owner, repo.Name) + "\t" + repo.CloneURL
 		if len(repo.Destinations) > 0 {
 			row += "\t" + repo.Destinations[0]
 		}

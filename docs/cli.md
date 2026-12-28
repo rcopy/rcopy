@@ -48,12 +48,13 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--defa
   entries. Missing credentials for an explicit provider or an empty provider selection cause
   an error. No workspace or configuration file is required. Clone URLs use HTTPS.
   Output defaults to aligned text columns; `--format json` emits an array of shared objects with
-  `provider`, `name`, and `clone_url` fields.
+  `provider`, `name`, and `clone_url` fields. JSON and YAML include `owner` for
+  repositories outside the default account. The table shows these as `owner/name`.
 - `--default-target gl` sets GitLab as the sole destination for every listed repository.
   It accepts the same abbreviations as `--provider` and adds a `TARGET` column to text,
   a `destinations` array to JSON, and the same destination to any YAML export.
 - `--output <file>` also writes a new YAML sync configuration with one entry per listed
-  repository. Each entry uses the original `name`, the full provider name as `source`,
+  repository. Each entry uses the repository slug as `name`, the full provider name as `source`,
   and `destinations: []` by default. Without `--provider`, the file includes all
   configured providers. An empty listing produces `repos: []`.
   Existing files are preserved and cause an error. `--format` controls stdout only.

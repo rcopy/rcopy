@@ -2,7 +2,7 @@
 
 ## Overview
 
-Use `rcopy` to back up the default branch of your personal Git repositories
+Use `rcopy` to back up the default branch of personal and organization Git repositories
 across GitHub, GitLab, and Bitbucket Cloud. Each [sync](docs/sync.md) copies
 the branch and its commit history from the source to one or more mirrors.
 
@@ -126,7 +126,8 @@ contains a deletion date in `marked_for_deletion_on` or the deprecated
 `marked_for_deletion_at`. This filter applies to text, JSON, and YAML output.
 
 The default output is a table. `--format json` prints an array of objects with
-`provider`, `name`, and `clone_url` fields.
+`provider`, `name`, and `clone_url` fields. JSON and YAML include `owner` for
+repositories outside the default account. The table shows these as `owner/name`.
 
 ```sh
 rcopy list --provider gh --output github/config.yaml
@@ -134,13 +135,20 @@ rcopy list --provider gh --output github/config.yaml
 
 `--output` also writes a new YAML file with one entry per listed repository.
 It preserves the terminal output and refuses to overwrite an existing file.
+Here is an example after selecting GitLab for the organization repository.
 
 ```yaml
 repos:
 - name: dotfiles
   source: github
   destinations: []
+- name: dotfiles
+  owner: acme
+  source: github
+  destinations: [gitlab]
 ```
+
+The second entry backs up `acme/dotfiles` to `mirror_github_acme_dotfiles` on GitLab.
 
 Add `--default-target gl` to set GitLab as the sole destination for every listed
 repository. It accepts the same abbreviations as `--provider` and adds a `TARGET`

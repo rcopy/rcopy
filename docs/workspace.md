@@ -79,9 +79,23 @@ repos:
     destinations:
       - gitlab
       - bitbucket
+  - name: dotfiles
+    owner: acme
+    destinations: [gitlab]
   - name: experiments
     destinations: []
 ```
+
+Use the repository slug from the clone URL as `name`. Omit `owner` or leave it
+empty for the authenticated account (the configured workspace on Bitbucket).
+For other sources, set `owner` to the full namespace, such as `acme` or
+`acme/platform` for a nested GitLab group. The second entry above selects
+`https://github.com/acme/dotfiles.git` and creates the local copy under
+`github/repos/acme/dotfiles/`. The owner applies only to the source.
+
+For older exports, check the clone URLs with `rcopy list` and add missing
+owners before syncing. Sync selects repositories visible to the configured
+credentials. Bitbucket listing is limited to the configured workspace.
 
 Repeat the export for other source providers as needed. A provider directory alone
 does not select any repositories or make that provider a destination.

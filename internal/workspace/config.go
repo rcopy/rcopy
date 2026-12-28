@@ -17,6 +17,7 @@ type Config struct {
 type Repository struct {
 	Name         string
 	Source       string
+	Owner        string `yaml:"owner,omitempty"`
 	Destinations []string
 }
 

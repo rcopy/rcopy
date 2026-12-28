@@ -3,7 +3,9 @@ package mirror
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -18,7 +20,9 @@ type job struct {
 	destinations                []string
 }
 
-func (j job) mirror() string { return "mirror_" + j.source + "_" + j.name }
+func (j job) mirror() string {
+	return "mirror_" + j.source + "_" + strings.ReplaceAll(j.name, "/", "_")
+}
 
 func (jobs Plan) Preview() string {
 	if len(jobs) == 0 {
@@ -50,11 +54,16 @@ func ReadPlan(root *os.Root, source, filename string) (Plan, error) {
 		if !filepath.IsLocal(repo.Name) || filepath.Base(repo.Name) != repo.Name || repo.Name == "." {
 			return nil, fmt.Errorf("%s: invalid repository name %q", filename, repo.Name)
 		}
-		if seen[repo.Name] {
-			return nil, fmt.Errorf("%s: duplicate repository %q", filename, repo.Name)
+		if repo.Owner != "" && (!fs.ValidPath(repo.Owner) || repo.Owner == "." || strings.Contains(repo.Owner, "\\") || !filepath.IsLocal(repo.Owner)) {
+			return nil, fmt.Errorf("%s: invalid owner %q", filename, repo.Owner)
 		}
-		seen[repo.Name] = true
-		local := filepath.Join(source, "repos", repo.Name)
+		name := path.Join(repo.Owner, repo.Name)
+		key := strings.ToLower(name)
+		if seen[key] {
+			return nil, fmt.Errorf("%s: duplicate repository %q", filename, name)
+		}
+		seen[key] = true
+		local := filepath.Join(source, "repos", name)
 		action := "clone"
 		info, err := root.Lstat(local)
 		if err == nil {
@@ -68,7 +77,7 @@ func ReadPlan(root *os.Root, source, filename string) (Plan, error) {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
-		job := job{source, repo.Name, local, action, repo.Destinations}
+		job := job{source, name, local, action, repo.Destinations}
 		for _, dest := range repo.Destinations {
 			if _, ok := keychain.Fields[dest]; !ok {
 				return nil, fmt.Errorf("%s: unknown destination %q for %q", filename, dest, repo.Name)
@@ -81,6 +90,13 @@ func ReadPlan(root *os.Root, source, filename string) (Plan, error) {
 			targets[key] = true
 		}
 		jobs = append(jobs, job)
+	}
+	for _, j := range jobs {
+		for parent := path.Dir(j.name); parent != "."; parent = path.Dir(parent) {
+			if seen[strings.ToLower(parent)] {
+				return nil, fmt.Errorf("%s: overlapping repository paths %q and %q", filename, parent, j.name)
+			}
+		}
 	}
 	return jobs, nil
 }

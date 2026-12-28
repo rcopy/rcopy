@@ -23,7 +23,8 @@ the configuration never changes where sync stores repositories.
    and configuration conflict. It does not inspect Git remotes or change files.
 2. `rcopy sync --provider gh` shows the same preview and asks for confirmation. Use `rcopy sync --provider gh --yes`
    for unattended runs.
-3. Clone each selected source once under `<provider>/repos/<original_repo_name>/`.
+3. Clone each selected source once under `<provider>/repos/<name>/`. When the configuration
+   specifies an `owner`, use `<provider>/repos/<owner>/<name>/`. Nested groups keep their directory structure.
    On later runs, fetch updates into the same local copy. Push the default branch
    from that copy to each selected destination.
 
@@ -74,7 +75,6 @@ leaves both the local Git remote and the hosted mirror in place.
 
 - Add a TUI for interactive repository and destination selection.
 - Consider all-branch and tag synchronization.
-- Consider organization and group repository support.
 - Define an explicit, separately confirmed workflow if destructive replacement is needed.
 
 [Documentation index](index.md)

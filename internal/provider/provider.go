@@ -1,6 +1,7 @@
 package provider
 
 type Repo struct {
+	Owner    string
 	Name     string
 	CloneURL string
 }

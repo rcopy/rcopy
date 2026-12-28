@@ -18,11 +18,11 @@ import (
 
 func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 	providers := []keychain.Credentials{{Provider: "github"}}
-	createProvider := func(keychain.Credentials) provider.RepositoryProvider {
-		return listTestProvider{repos: []provider.Repo{
+	createProvider := func(keychain.Credentials) ([]provider.Repo, error) {
+		return []provider.Repo{
 			{Name: "zulu", CloneURL: "https://github.com/me/zulu.git"},
 			{Name: "alpha", CloneURL: "https://github.com/me/alpha.git"},
-		}}
+		}, nil
 	}
 
 	var output bytes.Buffer
@@ -39,8 +39,8 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	providers := []keychain.Credentials{{Provider: "github"}}
 	file := filepath.Join(t.TempDir(), "repos.yaml")
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", file, "", func(keychain.Credentials) provider.RepositoryProvider {
-		return listTestProvider{err: errors.New("request failed")}
+	err := listRepositories(providers, "text", file, "", func(keychain.Credentials) ([]provider.Repo, error) {
+		return nil, errors.New("request failed")
 	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
 		t.Fatalf("listRepositories error = %v", err)
@@ -52,9 +52,9 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 
 func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 	providers := []keychain.Credentials{{Provider: "gitlab"}, {Provider: "github"}}
-	createProvider := func(c keychain.Credentials) provider.RepositoryProvider {
+	createProvider := func(c keychain.Credentials) ([]provider.Repo, error) {
 		name := c.Provider
-		return listTestProvider{repos: []provider.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
+		return []provider.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}, nil
 	}
 	var output bytes.Buffer
 	if err := listRepositories(providers, "json", "", "", createProvider, &output); err != nil {
@@ -87,20 +87,6 @@ func TestRunListRejectsInvalidFormat(t *testing.T) {
 	}
 }
 
-type listTestProvider struct {
-	repos []provider.Repo
-	err   error
-}
-
-func (p listTestProvider) GetRepos() ([]provider.Repo, error)        { return p.repos, p.err }
-func (p listTestProvider) CreateRepo(string) (*provider.Repo, error) { return nil, nil }
-func (p listTestProvider) RemoveRepo(string) error                   { return nil }
-func (p listTestProvider) ExistsRepo(string) (bool, *provider.Repo, error) {
-	return false, nil, nil
-}
-func (p listTestProvider) Name() string            { return "test" }
-func (p listTestProvider) RemoteURL(string) string { return "" }
-
 func TestListExportsSyncConfig(t *testing.T) {
 	for _, tc := range []struct{ provider, want string }{
 		{"github", "repos:\n- name: demo\n  source: github\n  destinations: []\n"},
@@ -113,11 +99,11 @@ func TestListExportsSyncConfig(t *testing.T) {
 			if tc.provider == "" {
 				providers = []keychain.Credentials{{Provider: "github"}, {Provider: "gitlab"}}
 			}
-			create := func(keychain.Credentials) provider.RepositoryProvider {
+			create := func(keychain.Credentials) ([]provider.Repo, error) {
 				if tc.provider == "gitlab" {
-					return listTestProvider{}
+					return nil, nil
 				}
-				return listTestProvider{repos: []provider.Repo{{Name: "demo", CloneURL: "private-url"}}}
+				return []provider.Repo{{Name: "demo", CloneURL: "private-url"}}, nil
 			}
 			var out bytes.Buffer
 			if err := listRepositories(providers, "json", file, "", create, &out); err != nil {
@@ -167,15 +153,23 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 		var body string
 		switch r.URL.Host {
 		case "api.github.com":
+			if r.URL.Path == "/user" {
+				body = `{"login":"me"}`
+				break
+			}
 			if r.Header.Get("Authorization") != "token gh" {
 				t.Fatal("missing github token")
 			}
 			body = `[{"name":"demo","clone_url":"https://github.com/me/demo.git"}]`
 		case "gitlab.com":
+			if r.URL.Path == "/api/v4/user" {
+				body = `{"username":"me"}`
+				break
+			}
 			if r.Header.Get("PRIVATE-TOKEN") != "gl" {
 				t.Fatal("missing gitlab token")
 			}
-			body = `[{"name":"demo","http_url_to_repo":"https://gitlab.com/me/demo.git"}]`
+			body = `[{"name":"Demo Project","http_url_to_repo":"https://gitlab.com/acme/platform/demo.git"}]`
 		case "api.bitbucket.org":
 			if r.Header.Get("Authorization") != "Bearer bb" || r.URL.Path != "/2.0/repositories/team" {
 				t.Fatal("wrong workspace or token")
@@ -187,7 +181,7 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	out, err := captureOutput(t, func() error { return runList([]string{"--format", "json"}) })
-	if err != nil || !strings.Contains(out, "https://github.com/me/demo.git") || !strings.Contains(out, "https://gitlab.com/me/demo.git") {
+	if err != nil || !strings.Contains(out, "https://github.com/me/demo.git") || !strings.Contains(out, "https://gitlab.com/acme/platform/demo.git") {
 		t.Fatalf("%v %s", err, out)
 	}
 	if err := runList([]string{"--provider", "bb"}); err == nil || !strings.Contains(err.Error(), "keychain set --provider bitbucket") {
@@ -212,6 +206,9 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 		t.Fatalf("export changed stdout: %v %q", err, exported)
 	}
 	data, err := os.ReadFile("repos.yaml")
+	if strings.Count(string(data), "owner:") != 1 || !strings.Contains(string(data), "owner: acme/platform") || strings.Count(string(data), "name: demo") != 2 || !strings.Contains(exported, `"owner":"acme/platform"`) {
+		t.Fatalf("unexpected owner or slug: %s %s", data, exported)
+	}
 	if err != nil || strings.Count(string(data), "  destinations:\n  - bitbucket\n") != 2 {
 		t.Fatalf("export %q, error %v", data, err)
 	}

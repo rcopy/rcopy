@@ -1,9 +1,9 @@
 # rcopy documentation
 
-`rcopy` backs up the default branch of a personal Git repository to one or more
+`rcopy` backs up the default branch of a Git repository to one or more
 mirrors on GitHub, GitLab, or Bitbucket Cloud. Make changes in the source repository
-and run [sync](sync.md) to update the replicas. Organization and group repositories
-are outside the current scope.
+and run [sync](sync.md) to update the replicas. For organization and group sources,
+see the [workspace configuration](workspace.md#configuration-and-repository-selection).
 
 ## Table of contents
 
