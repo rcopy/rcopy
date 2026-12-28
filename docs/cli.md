@@ -2,6 +2,21 @@
 
 Run `rcopy --help` for the command summary.
 
+## Exit status and errors
+
+Scripts should treat any nonzero exit status as a failure. Read stderr for the
+diagnostic, which explains what failed and how to fix it when a remedy is known.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | The command completed successfully. |
+| 1 | A recognized command received invalid arguments or failed during execution. |
+| 2 | The top-level command is unknown. |
+
+A successful check can report a negative result. For example, `keychain status`
+can report `not set`, and `auth login` can report `Token ready: NO` after
+successful authentication. Both cases return 0.
+
 ## Credentials and authentication
 
 Use [`keychain`](keychain.md) to manage local credentials and [`auth login`](authentication.md)

@@ -21,6 +21,16 @@ See `go.mod` for the Go version and dependencies.
 | `internal/provider` | Provider APIs, token checks in `auth_*.go`, permissions in `permissions.go` |
 | `internal/keychain` | Credential storage in the OS keychain |
 
+## CLI errors
+
+Follow the [exit status rules](docs/cli.md#exit-status-and-errors). Return errors
+to `main` so it prints them to stderr and exits with a nonzero status. Identify
+the failed operation and relevant provider, file, or argument. Include the cause
+and a corrective action when known. Never print credentials.
+
+When adding or changing a failure path, test the exit status and stderr message.
+Use `checkCommandFailure` in `cmd/rcopy/exit_test.go` for failures with empty stdout.
+
 ## Development and verification
 
 Run commands from the repository root. The scripts in `bin/` default to a
