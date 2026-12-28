@@ -21,6 +21,17 @@ existing login responses without requesting additional credentials or permission
 Expiration is informational. End the report with a blank line and `Token ready: YES`
 only when all four [repository checks](permissions.md) pass. Otherwise print `Token ready: NO`.
 
+## Exit status
+
+Invalid arguments, missing credentials, keychain errors, and failed authentication
+produce an error on stderr and exit status 1. No permission report is printed.
+For HTTP 401, check whether the stored token is valid and unexpired. To replace it,
+run `rcopy keychain set --provider <provider>`.
+
+Successful authentication exits with status 0 even when the report ends with
+`Token ready: NO`. Check the rows marked `NO` to see which capabilities were
+denied or could not be verified.
+
 ## Bitbucket Cloud expiration lookup
 
 Retrieving Bitbucket token expiration is **out of scope for the current release**.

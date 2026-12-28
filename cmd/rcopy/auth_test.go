@@ -294,3 +294,20 @@ func TestGitLabLoginPermissions(t *testing.T) {
 		})
 	}
 }
+
+func TestAuthFailureExit(t *testing.T) {
+	get, transport := store.Get, http.DefaultTransport
+	t.Cleanup(func() { store.Get, http.DefaultTransport = get, transport })
+	http.DefaultTransport = authTransport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusUnauthorized, Body: http.NoBody}, nil
+	})
+	args := []string{"auth", "login", "--provider", "gh"}
+	t.Run("missing", func(t *testing.T) {
+		store.Get = func(string, string) (string, error) { return "", nil }
+		checkCommandFailure(t, args, "GitHub token is not set; run rcopy keychain set --provider github")
+	})
+	t.Run("rejected", func(t *testing.T) {
+		store.Get = func(string, string) (string, error) { return "test-secret", nil }
+		checkCommandFailure(t, args, "GitHub authentication failed: HTTP 401 Unauthorized. Check that the stored token is valid and has not expired.")
+	})
+}

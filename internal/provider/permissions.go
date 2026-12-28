@@ -19,6 +19,9 @@ func authGet(endpoint string, headers http.Header, result any) (http.Header, err
 		return nil, fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return nil, fmt.Errorf("HTTP 401 Unauthorized. Check that the stored token is valid and has not expired.")
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
