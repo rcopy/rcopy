@@ -9,11 +9,12 @@ import (
 )
 
 func providerFlag(flags *flag.FlagSet) *string {
-	return namedProviderFlag(flags, "provider")
+	var provider string
+	namedProviderFlag(flags, "provider", func(name string) { provider = name })
+	return &provider
 }
 
-func namedProviderFlag(flags *flag.FlagSet, flagName string) *string {
-	var provider string
+func namedProviderFlag(flags *flag.FlagSet, flagName string, set func(string)) {
 	flags.Func(flagName, "github, gitlab, or bitbucket (case-insensitive unique subsequences accepted)", func(value string) error {
 		input := strings.ToLower(value)
 		match := ""
@@ -29,10 +30,9 @@ func namedProviderFlag(flags *flag.FlagSet, flagName string) *string {
 		if match == "" {
 			return fmt.Errorf("unknown provider %q for --%s", value, flagName)
 		}
-		provider = match
+		set(match)
 		return nil
 	})
-	return &provider
 }
 
 func isSubsequence(input, name string) bool {

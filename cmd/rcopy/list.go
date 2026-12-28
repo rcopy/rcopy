@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -19,7 +20,12 @@ import (
 func runList(args []string) error {
 	flags := flag.NewFlagSet("list", flag.ContinueOnError)
 	selected := providerFlag(flags)
-	target := namedProviderFlag(flags, "default-target")
+	var targets []string
+	namedProviderFlag(flags, "default-target", func(name string) {
+		if !slices.Contains(targets, name) {
+			targets = append(targets, name)
+		}
+	})
 	outputPath := flags.String("output", "", "write a YAML sync configuration to a new file")
 	format := flags.String("format", "text", "text or json")
 	if err := flags.Parse(args); err != nil {
@@ -42,7 +48,8 @@ func runList(args []string) error {
 		}
 		return fmt.Errorf("no providers have complete credentials; run rcopy keychain set --provider <github|gitlab|bitbucket>")
 	}
-	return listRepositories(providers, *format, *outputPath, *target, provider.List, os.Stdout)
+	slices.Sort(targets)
+	return listRepositories(providers, *format, *outputPath, targets, provider.List, os.Stdout)
 }
 
 type listedRepo struct {
@@ -53,12 +60,8 @@ type listedRepo struct {
 	CloneURL     string   `json:"clone_url"`
 }
 
-func listRepositories(providers []keychain.Credentials, format, outputPath, target string,
+func listRepositories(providers []keychain.Credentials, format, outputPath string, destinations []string,
 	list func(keychain.Credentials) ([]provider.Repo, error), output io.Writer) error {
-	var destinations []string
-	if target != "" {
-		destinations = []string{target}
-	}
 	listed := []listedRepo{}
 	for _, credentials := range providers {
 		name := credentials.Provider
@@ -117,7 +120,7 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 	for _, repo := range repos {
 		row := repo.Provider + "\t" + path.Join(repo.Owner, repo.Name) + "\t" + repo.CloneURL
 		if len(repo.Destinations) > 0 {
-			row += "\t" + repo.Destinations[0]
+			row += "\t" + strings.Join(repo.Destinations, ", ")
 		}
 		if _, err := fmt.Fprintln(w, row); err != nil {
 			return err

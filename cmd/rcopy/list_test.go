@@ -27,7 +27,7 @@ func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", "", "", createProvider, &output)
+	err := listRepositories(providers, "text", "", nil, createProvider, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	providers := []keychain.Credentials{{Provider: "github"}}
 	file := filepath.Join(t.TempDir(), "repos.yaml")
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", file, "", func(keychain.Credentials) ([]provider.Repo, error) {
+	err := listRepositories(providers, "text", file, nil, func(keychain.Credentials) ([]provider.Repo, error) {
 		return nil, errors.New("request failed")
 	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot list repositories: request failed") {
@@ -58,7 +58,7 @@ func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 		return []provider.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}, nil
 	}
 	var output bytes.Buffer
-	if err := listRepositories(providers, "json", "", "", createProvider, &output); err != nil {
+	if err := listRepositories(providers, "json", "", nil, createProvider, &output); err != nil {
 		t.Fatal(err)
 	}
 	var got []listedRepo
@@ -107,7 +107,7 @@ func TestListExportsSyncConfig(t *testing.T) {
 				return []provider.Repo{{Name: "demo", CloneURL: "private-url"}}, nil
 			}
 			var out bytes.Buffer
-			if err := listRepositories(providers, "json", file, "", create, &out); err != nil {
+			if err := listRepositories(providers, "json", file, nil, create, &out); err != nil {
 				t.Fatal(err)
 			}
 			if !json.Valid(out.Bytes()) {
@@ -189,9 +189,9 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 		t.Fatalf("missing username: %v", err)
 	}
 	jsonOut, err := captureOutput(t, func() error {
-		return runList([]string{"--format", "json", "--default-target", "Bb"})
+		return runList([]string{"--format", "json", "--default-target", "gl", "--default-target", "bitbucket"})
 	})
-	if err != nil || !json.Valid([]byte(jsonOut)) || strings.Count(jsonOut, `"destinations":["bitbucket"]`) != 2 {
+	if err != nil || !json.Valid([]byte(jsonOut)) || strings.Count(jsonOut, `"destinations":["bitbucket","gitlab"]`) != 2 {
 		t.Fatalf("JSON %q, error %v", jsonOut, err)
 	}
 	table, err := captureOutput(t, func() error {
@@ -200,8 +200,14 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 	if err != nil || !strings.Contains(table, "TARGET\n") || !strings.HasSuffix(table, "gitlab\n") {
 		t.Fatalf("table %q, error %v", table, err)
 	}
+	table, err = captureOutput(t, func() error {
+		return runList([]string{"--provider", "gh", "--default-target", "gl", "--default-target", "bitbucket", "--default-target", "GitLab"})
+	})
+	if err != nil || !strings.HasSuffix(table, "bitbucket, gitlab\n") {
+		t.Fatalf("table %q, error %v", table, err)
+	}
 	exported, err := captureOutput(t, func() error {
-		return runList([]string{"--format", "json", "--output", "repos.yaml", "--default-target", "Bb"})
+		return runList([]string{"--format", "json", "--output", "repos.yaml", "--default-target", "gl", "--default-target", "bitbucket"})
 	})
 	if err != nil || exported != jsonOut {
 		t.Fatalf("export changed stdout: %v %q", err, exported)
@@ -210,7 +216,7 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 	if strings.Count(string(data), "owner:") != 1 || !strings.Contains(string(data), "owner: acme/platform") || strings.Count(string(data), "name: demo") != 2 || !strings.Contains(exported, `"owner":"acme/platform"`) {
 		t.Fatalf("unexpected owner or slug: %s %s", data, exported)
 	}
-	if err != nil || strings.Count(string(data), "  destinations:\n  - bitbucket\n") != 2 {
+	if err != nil || strings.Count(string(data), "  destinations:\n  - bitbucket\n  - gitlab\n") != 2 {
 		t.Fatalf("export %q, error %v", data, err)
 	}
 	creds["bitbucket.username"] = "team"
@@ -262,7 +268,7 @@ func TestListReportsOutputFailure(t *testing.T) {
 	reader, writer := io.Pipe()
 	reader.Close()
 	defer writer.Close()
-	err := listRepositories(nil, "json", "", "", nil, writer)
+	err := listRepositories(nil, "json", "", nil, nil, writer)
 	if !errors.Is(err, io.ErrClosedPipe) || !strings.Contains(err.Error(), "cannot write repository list to stdout") {
 		t.Fatalf("unexpected output error: %v", err)
 	}

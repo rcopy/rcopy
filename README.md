@@ -111,7 +111,7 @@ See the [workspace workflow](docs/workspace.md) for the directory layout.
 ### `list`
 
 ```text
-rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--default-target <provider>] [--output <file>]
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--default-target <provider>]... [--output <file>]
 ```
 
 Use `--provider` to query one provider or omit it to query every provider with
@@ -150,9 +150,11 @@ repos:
 
 The second entry backs up `acme/dotfiles` to `mirror_github_acme_dotfiles` on GitLab.
 
-Add `--default-target gl` to set GitLab as the sole destination for every listed
-repository. It accepts the same abbreviations as `--provider` and adds a `TARGET`
-column or a JSON `destinations` array even without `--output`. Otherwise, fill in
+Use `--default-target gl --default-target bitbucket` to set GitLab and Bitbucket
+as destinations for every listed repository. You can use the same abbreviations
+as `--provider`. Each destination appears once, sorted by full provider name
+(`bitbucket`, then `gitlab`). Even without `--output`, the table includes a `TARGET`
+column and JSON includes a `destinations` array. If you omit `--default-target`, fill in
 the destinations manually in the [workspace configuration](docs/workspace.md#configuration-and-repository-selection).
 
 ### `sync`

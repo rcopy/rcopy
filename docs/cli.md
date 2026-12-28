@@ -55,7 +55,7 @@ for each source provider with `list`.
 ## Repository commands
 
 ```text
-rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--default-target <provider>] [--output <file>]
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--default-target <provider>]... [--output <file>]
 ```
 
 - `list` uses only the OS keychain. With `--provider`, it reads credentials for that provider
@@ -65,9 +65,11 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--defa
   Output defaults to aligned text columns; `--format json` emits an array of shared objects with
   `provider`, `name`, and `clone_url` fields. JSON and YAML include `owner` for
   repositories outside the default account. The table shows these as `owner/name`.
-- `--default-target gl` sets GitLab as the sole destination for every listed repository.
+- `--default-target gl` sets GitLab as a destination for every listed repository.
+  Repeat the flag for multiple destinations, as in `--default-target gl --default-target bitbucket`.
+  Destinations appear once each, sorted alphabetically by full provider name.
   It accepts the same abbreviations as `--provider` and adds a `TARGET` column to text,
-  a `destinations` array to JSON, and the same destination to any YAML export.
+  a `destinations` array to JSON, and the same destinations to any YAML export.
 - `--output <file>` also writes a new YAML sync configuration with one entry per listed
   repository. Each entry uses the repository slug as `name`, the full provider name as `source`,
   and `destinations: []` by default. Without `--provider`, the file includes all
