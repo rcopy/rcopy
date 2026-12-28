@@ -68,6 +68,15 @@ copy repositories from GitHub to GitLab and Bitbucket, start with GitHub alone.
 rcopy list --provider gh --output github/config.yaml
 ```
 
+Sync reads the configuration as YAML regardless of the file extension.
+If the YAML is malformed or contains an unknown field, sync prints the filename
+and parser details to stderr and exits with status 1 before making changes.
+For example, an unfinished list such as `repos: [` produces this error.
+
+```text
+github/config.yaml: expected valid YAML: line 1: did not find expected node content
+```
+
 Edit `github/config.yaml` to choose destinations for each repository. The required
 `--provider` flag selects the source. The optional `source` field must match
 the full provider name. Each repository starts with `destinations: []`. An empty list

@@ -182,3 +182,22 @@ func TestSyncConfirmation(t *testing.T) {
 		t.Fatalf("sync --yes: %q, %v, credentials requested: %t", output, err, requestedCredentials)
 	}
 }
+
+func TestSyncInvalidYAMLConfig(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".rcopy-workspace", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ input, want string }{
+		{"repos: [", "expected valid YAML: line 1"},
+		{"unknown: true", "invalid YAML configuration: unmarshal errors:\n  line 1: field unknown"},
+	} {
+		if err := os.WriteFile("backup.txt", []byte(tc.input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := runSync([]string{"--provider", "gh", "--config", "backup.txt", "--dry-run"})
+		if err == nil || !strings.Contains(err.Error(), "backup.txt: "+tc.want) {
+			t.Errorf("%q: got %v, want %q", tc.input, err, tc.want)
+		}
+	}
+}

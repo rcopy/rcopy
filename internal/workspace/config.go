@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v2"
 )
@@ -39,7 +40,11 @@ func ReadConfig(root *os.Root, source, filename string) (*Config, error) {
 
 	var config Config
 	if err := yaml.UnmarshalStrict(data, &config); err != nil {
-		return nil, fmt.Errorf("%s: %w", filename, err)
+		message := "expected valid YAML"
+		if _, ok := err.(*yaml.TypeError); ok {
+			message = "invalid YAML configuration"
+		}
+		return nil, fmt.Errorf("%s: %s: %s", filename, message, strings.TrimPrefix(err.Error(), "yaml: "))
 	}
 	config.Filename = filename
 	return &config, nil
