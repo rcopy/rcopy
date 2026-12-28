@@ -172,3 +172,20 @@ func captureOutput(t *testing.T, run func() error) (string, error) {
 	}
 	return string(output), runErr
 }
+
+func TestKeychainFailureExit(t *testing.T) {
+	original := store
+	t.Cleanup(func() { store = original })
+	failure := errors.New("keychain locked")
+	store = keychain.Store{
+		Get:    func(string, string) (string, error) { return "", failure },
+		Set:    func(string, string, string) error { return failure },
+		Delete: func(string, string) error { return failure },
+	}
+	for action, verb := range map[string]string{"set": "save token to", "status": "read token from", "remove": "remove token from"} {
+		t.Run(action, func(t *testing.T) {
+			checkCommandFailure(t, []string{"keychain", action, "--provider", "gh"},
+				"github: cannot "+verb+" OS keychain: keychain locked")
+		})
+	}
+}

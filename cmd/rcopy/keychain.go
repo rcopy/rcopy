@@ -46,13 +46,13 @@ func runKeychain(args []string) error {
 		for _, field := range fields {
 			value, err := readCredential(input, field)
 			if err != nil {
-				return err
+				return fmt.Errorf("%s: %w", *provider, err)
 			}
 			if strings.TrimSpace(value) == "" {
-				return fmt.Errorf("%s cannot be empty", field)
+				return fmt.Errorf("%s: %s cannot be empty", *provider, field)
 			}
 			if err := store.Save(*provider, field, value); err != nil {
-				return fmt.Errorf("cannot save %s to OS keychain: %w", field, err)
+				return fmt.Errorf("%s: cannot save %s to OS keychain: %w", *provider, field, err)
 			}
 		}
 		fmt.Printf("[OK] %s credentials saved to OS keychain\n", *provider)
@@ -60,7 +60,7 @@ func runKeychain(args []string) error {
 		for _, field := range fields {
 			value, err := store.Credential(*provider, field)
 			if err != nil {
-				return err
+				return fmt.Errorf("%s: %w", *provider, err)
 			}
 			status := "set"
 			if value == "" {
@@ -72,7 +72,7 @@ func runKeychain(args []string) error {
 		for _, field := range fields {
 			err := store.Remove(*provider, field)
 			if err != nil {
-				return fmt.Errorf("cannot remove %s from OS keychain: %w", field, err)
+				return fmt.Errorf("%s: cannot remove %s from OS keychain: %w", *provider, field, err)
 			}
 		}
 		fmt.Printf("[OK] %s credentials removed from OS keychain\n", *provider)

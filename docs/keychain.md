@@ -20,4 +20,11 @@ permissions](https://support.atlassian.com/bitbucket-cloud/docs/api-token-permis
 shows whether each required field is set without displaying its value. `remove` affects only the
 selected provider.
 
+Invalid arguments, credential input errors, and OS keychain failures cause
+`rcopy keychain` to print an error to stderr and exit with status 1. For example,
+a locked keychain can produce `github: cannot read token from OS keychain: keychain locked`.
+
+A missing credential is a normal result for `status` and `remove`. Both exit
+with status 0 in that case, and `status` prints `not set` for the missing field.
+
 [Documentation index](index.md)
