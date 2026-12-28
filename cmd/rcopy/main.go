@@ -69,7 +69,7 @@ Commands:
 
   workspace init                            Initialize the current directory for providers with stored credentials
 
-  list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
+  list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--default-target <provider>] [--output <file>]
                                             List repositories and optionally export a YAML sync configuration
 
   sync --provider <github|gitlab|bitbucket> [--config <file>] [--dry-run | [--yes] [--verbose]]

@@ -18,6 +18,7 @@ import (
 func runList(args []string) error {
 	flags := flag.NewFlagSet("list", flag.ContinueOnError)
 	selected := providerFlag(flags)
+	target := namedProviderFlag(flags, "default-target")
 	outputPath := flags.String("output", "", "write a YAML sync configuration to a new file")
 	format := flags.String("format", "text", "text or json")
 	if err := flags.Parse(args); err != nil {
@@ -40,17 +41,22 @@ func runList(args []string) error {
 		}
 		return fmt.Errorf("no providers have complete credentials; run rcopy keychain set --provider <github|gitlab|bitbucket>")
 	}
-	return listRepositories(providers, *format, *outputPath, provider.New, os.Stdout)
+	return listRepositories(providers, *format, *outputPath, *target, provider.New, os.Stdout)
 }
 
 type listedRepo struct {
-	Provider string `json:"provider"`
-	Name     string `json:"name"`
-	CloneURL string `json:"clone_url"`
+	Destinations []string `json:"destinations,omitempty"`
+	Provider     string   `json:"provider"`
+	Name         string   `json:"name"`
+	CloneURL     string   `json:"clone_url"`
 }
 
-func listRepositories(providers []keychain.Credentials, format, outputPath string,
+func listRepositories(providers []keychain.Credentials, format, outputPath, target string,
 	createProvider func(keychain.Credentials) provider.RepositoryProvider, output io.Writer) error {
+	var destinations []string
+	if target != "" {
+		destinations = []string{target}
+	}
 	listed := []listedRepo{}
 	for _, credentials := range providers {
 		name := credentials.Provider
@@ -59,7 +65,7 @@ func listRepositories(providers []keychain.Credentials, format, outputPath strin
 			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
 		}
 		for _, repo := range repos {
-			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, CloneURL: repo.CloneURL})
+			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, CloneURL: repo.CloneURL, Destinations: destinations})
 		}
 	}
 	sort.Slice(listed, func(i, j int) bool {
@@ -79,7 +85,7 @@ func listRepositories(providers []keychain.Credentials, format, outputPath strin
 func exportList(filename string, listed []listedRepo) error {
 	var config workspace.Config
 	for _, repo := range listed {
-		config.Repos = append(config.Repos, workspace.Repository{Name: repo.Name, Source: repo.Provider})
+		config.Repos = append(config.Repos, workspace.Repository{Name: repo.Name, Source: repo.Provider, Destinations: repo.Destinations})
 	}
 	return config.Write(filename)
 }
@@ -93,11 +99,19 @@ func writeList(output io.Writer, format string, repos []listedRepo) error {
 		return err
 	}
 	w := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
-	if _, err := fmt.Fprintln(w, "PROVIDER\tREPOSITORY\tCLONE URL"); err != nil {
+	header := "PROVIDER\tREPOSITORY\tCLONE URL"
+	if len(repos[0].Destinations) > 0 {
+		header += "\tTARGET"
+	}
+	if _, err := fmt.Fprintln(w, header); err != nil {
 		return err
 	}
 	for _, repo := range repos {
-		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", repo.Provider, repo.Name, repo.CloneURL); err != nil {
+		row := repo.Provider + "\t" + repo.Name + "\t" + repo.CloneURL
+		if len(repo.Destinations) > 0 {
+			row += "\t" + repo.Destinations[0]
+		}
+		if _, err := fmt.Fprintln(w, row); err != nil {
 			return err
 		}
 	}

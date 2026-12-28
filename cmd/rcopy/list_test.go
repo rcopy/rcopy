@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func TestListRepositoriesListsAllReposFromSelectedProvider(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", "", createProvider, &output)
+	err := listRepositories(providers, "text", "", "", createProvider, &output)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	providers := []keychain.Credentials{{Provider: "github"}}
 	file := filepath.Join(t.TempDir(), "repos.yaml")
 	var output bytes.Buffer
-	err := listRepositories(providers, "text", file, func(keychain.Credentials) provider.RepositoryProvider {
+	err := listRepositories(providers, "text", file, "", func(keychain.Credentials) provider.RepositoryProvider {
 		return listTestProvider{err: errors.New("request failed")}
 	}, &output)
 	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
@@ -56,7 +57,7 @@ func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 		return listTestProvider{repos: []provider.Repo{{Name: name + "-repo", CloneURL: "url-" + name}}}
 	}
 	var output bytes.Buffer
-	if err := listRepositories(providers, "json", "", createProvider, &output); err != nil {
+	if err := listRepositories(providers, "json", "", "", createProvider, &output); err != nil {
 		t.Fatal(err)
 	}
 	var got []listedRepo
@@ -67,7 +68,7 @@ func TestListRepositoriesJSONUsesSharedProviderStructure(t *testing.T) {
 		{Provider: "github", Name: "github-repo", CloneURL: "url-github"},
 		{Provider: "gitlab", Name: "gitlab-repo", CloneURL: "url-gitlab"},
 	}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("JSON repos = %#v, want %#v", got, want)
 	}
 }
@@ -119,7 +120,7 @@ func TestListExportsSyncConfig(t *testing.T) {
 				return listTestProvider{repos: []provider.Repo{{Name: "demo", CloneURL: "private-url"}}}
 			}
 			var out bytes.Buffer
-			if err := listRepositories(providers, "json", file, create, &out); err != nil {
+			if err := listRepositories(providers, "json", file, "", create, &out); err != nil {
 				t.Fatal(err)
 			}
 			if !json.Valid(out.Bytes()) {
@@ -192,6 +193,28 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 	if err := runList([]string{"--provider", "bb"}); err == nil || !strings.Contains(err.Error(), "keychain set --provider bitbucket") {
 		t.Fatalf("missing username: %v", err)
 	}
+	jsonOut, err := captureOutput(t, func() error {
+		return runList([]string{"--format", "json", "--default-target", "Bb"})
+	})
+	if err != nil || !json.Valid([]byte(jsonOut)) || strings.Count(jsonOut, `"destinations":["bitbucket"]`) != 2 {
+		t.Fatalf("JSON %q, error %v", jsonOut, err)
+	}
+	table, err := captureOutput(t, func() error {
+		return runList([]string{"--provider", "gh", "--default-target", "GL"})
+	})
+	if err != nil || !strings.Contains(table, "TARGET\n") || !strings.HasSuffix(table, "gitlab\n") {
+		t.Fatalf("table %q, error %v", table, err)
+	}
+	exported, err := captureOutput(t, func() error {
+		return runList([]string{"--format", "json", "--output", "repos.yaml", "--default-target", "Bb"})
+	})
+	if err != nil || exported != jsonOut {
+		t.Fatalf("export changed stdout: %v %q", err, exported)
+	}
+	data, err := os.ReadFile("repos.yaml")
+	if err != nil || strings.Count(string(data), "  destinations:\n  - bitbucket\n") != 2 {
+		t.Fatalf("export %q, error %v", data, err)
+	}
 	creds["bitbucket.username"] = "team"
 	if err := runList([]string{"--provider", "BB"}); err != nil {
 		t.Fatal(err)
@@ -199,5 +222,14 @@ func TestRunListUsesOnlyKeychain(t *testing.T) {
 	clear(creds)
 	if err := runList(nil); err == nil || !strings.Contains(err.Error(), "keychain set") {
 		t.Fatalf("empty keychain: %v", err)
+	}
+}
+
+func TestListDefaultTargetValidation(t *testing.T) {
+	for target, want := range map[string]string{"git": "ambiguous abbreviation", "xyz": "unknown provider"} {
+		err := runList([]string{"--default-target", target})
+		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "--default-target") {
+			t.Errorf("target %q: %v", target, err)
+		}
 	}
 }

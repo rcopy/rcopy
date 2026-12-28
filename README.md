@@ -111,7 +111,7 @@ See the [workspace workflow](docs/workspace.md) for the directory layout.
 ### `list`
 
 ```text
-rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--output <file>]
+rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--default-target <provider>] [--output <file>]
 ```
 
 Use `--provider` to query one provider or omit it to query every provider with
@@ -142,7 +142,10 @@ repos:
   destinations: []
 ```
 
-Fill in the destinations manually in the [workspace configuration](docs/workspace.md#configuration-and-repository-selection).
+Add `--default-target gl` to set GitLab as the sole destination for every listed
+repository. It accepts the same abbreviations as `--provider` and adds a `TARGET`
+column or a JSON `destinations` array even without `--output`. Otherwise, fill in
+the destinations manually in the [workspace configuration](docs/workspace.md#configuration-and-repository-selection).
 
 ### `sync`
 

@@ -9,8 +9,12 @@ import (
 )
 
 func providerFlag(flags *flag.FlagSet) *string {
+	return namedProviderFlag(flags, "provider")
+}
+
+func namedProviderFlag(flags *flag.FlagSet, flagName string) *string {
 	var provider string
-	flags.Func("provider", "github, gitlab, or bitbucket (case-insensitive unique subsequences accepted)", func(value string) error {
+	flags.Func(flagName, "github, gitlab, or bitbucket (case-insensitive unique subsequences accepted)", func(value string) error {
 		input := strings.ToLower(value)
 		match := ""
 		for name := range keychain.Fields {
@@ -18,12 +22,12 @@ func providerFlag(flags *flag.FlagSet) *string {
 				continue
 			}
 			if match != "" {
-				return fmt.Errorf("unknown provider %q for --provider: ambiguous abbreviation", value)
+				return fmt.Errorf("unknown provider %q for --%s: ambiguous abbreviation", value, flagName)
 			}
 			match = name
 		}
 		if match == "" {
-			return fmt.Errorf("unknown provider %q for --provider", value)
+			return fmt.Errorf("unknown provider %q for --%s", value, flagName)
 		}
 		provider = match
 		return nil
