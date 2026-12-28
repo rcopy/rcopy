@@ -59,6 +59,12 @@ rcopy list [--provider <github|gitlab|bitbucket>] [--format <text|json>] [--defa
   configured providers. An empty listing produces `repos: []`.
   Existing files are preserved and cause an error. `--format` controls stdout only.
 
+If argument validation, credential lookup, a provider request, or output fails,
+`rcopy list` reports the error on stderr and exits with status 1. A provider
+failure identifies the provider and stops the entire listing before any
+repositories are printed or exported. The YAML export runs before stdout is
+written, so the file may exist even if writing to stdout fails.
+
 ## Preview synchronization
 
 Run from the [workspace](workspace.md) root containing `.rcopy-workspace`.

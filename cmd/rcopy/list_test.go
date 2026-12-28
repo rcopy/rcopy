@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -42,7 +43,7 @@ func TestListRepositoriesReportsProviderFailure(t *testing.T) {
 	err := listRepositories(providers, "text", file, "", func(keychain.Credentials) ([]provider.Repo, error) {
 		return nil, errors.New("request failed")
 	}, &output)
-	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot get repos: request failed") {
+	if err == nil || !strings.Contains(err.Error(), "[from=github] cannot list repositories: request failed") {
 		t.Fatalf("listRepositories error = %v", err)
 	}
 	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
@@ -228,5 +229,41 @@ func TestListDefaultTargetValidation(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "--default-target") {
 			t.Errorf("target %q: %v", target, err)
 		}
+	}
+}
+
+func TestListProviderFailureExit(t *testing.T) {
+	if os.Getenv("RCOPY_TEST_LIST_FAILURE") == "1" {
+		store.Get = func(_, _ string) (string, error) { return "test-token", nil }
+		http.DefaultTransport = authTransport(func(*http.Request) (*http.Response, error) {
+			return nil, errors.New("provider unavailable")
+		})
+		os.Args = []string{"rcopy", "list", "--provider", "gh", "--format", "json"}
+		main()
+		return
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestListProviderFailureExit$")
+	cmd.Env = append(os.Environ(), "RCOPY_TEST_LIST_FAILURE=1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	if err == nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 1 || len(stdout) != 0 {
+		t.Fatalf("want exit 1 and empty stdout, got %v, stdout %q", err, stdout)
+	}
+	for _, want := range []string{"github", "cannot list repositories", "provider unavailable"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr %q missing %q", stderr.String(), want)
+		}
+	}
+}
+
+func TestListReportsOutputFailure(t *testing.T) {
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	err := listRepositories(nil, "json", "", "", nil, writer)
+	if !errors.Is(err, io.ErrClosedPipe) || !strings.Contains(err.Error(), "cannot write repository list to stdout") {
+		t.Fatalf("unexpected output error: %v", err)
 	}
 }

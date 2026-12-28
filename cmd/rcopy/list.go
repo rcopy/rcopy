@@ -64,7 +64,7 @@ func listRepositories(providers []keychain.Credentials, format, outputPath, targ
 		name := credentials.Provider
 		repos, err := list(credentials)
 		if err != nil {
-			return fmt.Errorf("[from=%s] cannot get repos: %w", name, err)
+			return fmt.Errorf("[from=%s] cannot list repositories: %w", name, err)
 		}
 		for _, repo := range repos {
 			listed = append(listed, listedRepo{Provider: name, Name: repo.Name, Owner: repo.Owner, CloneURL: repo.CloneURL, Destinations: destinations})
@@ -84,7 +84,10 @@ func listRepositories(providers []keychain.Credentials, format, outputPath, targ
 			return fmt.Errorf("cannot export sync configuration to %q: %w", outputPath, err)
 		}
 	}
-	return writeList(output, format, listed)
+	if err := writeList(output, format, listed); err != nil {
+		return fmt.Errorf("cannot write repository list to stdout: %w", err)
+	}
+	return nil
 }
 
 func exportList(filename string, listed []listedRepo) error {
